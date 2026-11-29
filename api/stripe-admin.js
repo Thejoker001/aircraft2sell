@@ -140,6 +140,73 @@ async function envoyerBrevo({ to, toName, sujet, html }) {
   }
 }
 
+/* Changement d'email d'un membre depuis l'admin (2026-11-29). Fusionné ici
+   (pas de nouvelle fonction Vercel, plafond 12/12 déjà atteint) — précédent
+   déjà établi avec resendPartnerLink ci-dessus. L'email est modifié d'abord
+   côté auth.users via l'API Admin GoTrue (seule façon : la service_role
+   key reste côté serveur, jamais exposée au navigateur) ; le client admin
+   propage ensuite public.users/listings/messages/favorites/search_alerts
+   avec son propre JWT (RLS déjà en place pour ces écritures). */
+const EMAIL_RE2 = EMAIL_RE;
+
+async function findAuthUserByEmail(email) {
+  const target = email.trim().toLowerCase();
+  const svc = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const svcAuth = 'Bearer ' + svc;
+  let page = 1;
+  const perPage = 200;
+  for (let guard = 0; guard < 50; guard++) {
+    const r = await fetch(
+      `${process.env.SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=${perPage}`,
+      { headers: { apikey: svc, Authorization: svcAuth } }
+    );
+    if (!r.ok) throw new Error(`GoTrue admin/users ${r.status} : ${(await r.text()).slice(0, 200)}`);
+    const data = await r.json();
+    const users = data.users || data || [];
+    const found = users.find((u) => (u.email || '').toLowerCase() === target);
+    if (found) return found;
+    if (!users.length || users.length < perPage) break;
+    page++;
+  }
+  return null;
+}
+
+async function changeMemberEmail(req, res) {
+  const corps = req.body || {};
+  const oldEmail = String(corps.oldEmail || '').trim().toLowerCase();
+  const newEmail = String(corps.newEmail || '').trim().toLowerCase();
+  if (!EMAIL_RE2.test(oldEmail) || !EMAIL_RE2.test(newEmail)) {
+    return res.status(400).json({ error: 'Email invalide' });
+  }
+  if (oldEmail === newEmail) return res.status(200).json({ ok: true, unchanged: true });
+
+  try {
+    const existing = await findAuthUserByEmail(newEmail);
+    if (existing) return res.status(409).json({ error: 'Cet email est déjà utilisé par un autre compte' });
+
+    const authUser = await findAuthUserByEmail(oldEmail);
+    if (!authUser) return res.status(404).json({ error: 'Compte Auth introuvable pour cet email — membre créé avant la mise en place de Supabase Auth ?' });
+
+    const svc2 = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const upd = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/users/${authUser.id}`, {
+      method: 'PUT',
+      headers: {
+        apikey: svc2,
+        Authorization: 'Bearer ' + svc2,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email: newEmail, email_confirm: true }),
+    });
+    if (!upd.ok) {
+      const t = await upd.text();
+      return res.status(502).json({ error: `GoTrue update ${upd.status} : ${t.slice(0, 200)}` });
+    }
+    return res.status(200).json({ ok: true, authId: authUser.id });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+}
+
 async function resendPartnerLink(req, res) {
   const corps = req.body || {};
   const tier = String(corps.tier || '').trim().toLowerCase();
@@ -177,6 +244,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'POST') {
     const action = String((req.body && req.body.action) || '').trim();
     if (action === 'resend-partner-link') return resendPartnerLink(req, res);
+    if (action === 'change-member-email') return changeMemberEmail(req, res);
     return res.status(400).json({ error: 'Action inconnue' });
   }
 

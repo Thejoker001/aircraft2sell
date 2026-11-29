@@ -1229,8 +1229,29 @@ body.dense .kv{font-size:1.4rem}
         <div class="mfg"><label>Pseudo public</label><input type="text" id="mu-pseudo" placeholder="ex. AvioPilote75" maxlength="30"></div>
       </div>
       <div class="mfg2">
-        <div class="mfg"><label>Email</label><input type="email" id="mu-email" readonly class="is-readonly"></div>
+        <div class="mfg"><label>Email <span style="color:#dc5a1a;font-size:.6rem;font-weight:600">⚠ sensible</span></label><input type="email" id="mu-email" oninput="muOnEmailInput()"></div>
         <div class="mfg"><label>Société (pro)</label><input type="text" id="mu-company" placeholder="Nom de la société" maxlength="120"></div>
+      </div>
+      <div class="mfg" id="mu-email-warn" style="display:none;background:rgba(220,90,26,.08);border:1px solid rgba(220,90,26,.3);padding:.5rem .75rem;margin-bottom:.5rem;font-size:.7rem;color:#dc5a1a">
+        ⚠ Cet email va changer : le membre devra se reconnecter avec <strong id="mu-email-new-preview"></strong>.
+      </div>
+      <div class="mfg2">
+        <div class="mfg"><label>Ville</label><input type="text" id="mu-city" placeholder="ex. Lyon" maxlength="100"></div>
+        <div class="mfg"><label>Pays</label><input type="text" id="mu-country" placeholder="ex. France" maxlength="100"></div>
+      </div>
+      <div class="mfg2">
+        <div class="mfg"><label>Site web</label><input type="text" id="mu-website" placeholder="https://..." maxlength="200"></div>
+        <div class="mfg"><label>WhatsApp</label><input type="text" id="mu-whatsapp" placeholder="+33 6 00 00 00 00" maxlength="40"></div>
+      </div>
+      <div class="mfg2">
+        <div class="mfg"><label>Avatar (URL)</label><input type="text" id="mu-avatar" placeholder="https://..." maxlength="300"></div>
+        <div class="mfg"><label>Bannière profil (URL)</label><input type="text" id="mu-banner" placeholder="https://..." maxlength="300"></div>
+      </div>
+      <div class="mfg2">
+        <div class="mfg"><label>Spécialités</label><input type="text" id="mu-specialties" placeholder="ex. Jets, Hélicoptères" maxlength="200"></div>
+        <div class="mfg"><label>Langue préférée</label>
+          <select id="mu-lang"><option value="fr">Français</option><option value="en">English</option><option value="et">Eesti</option></select>
+        </div>
       </div>
       <div class="mfg"><label>Présentation (bio)</label><textarea id="mu-bio" style="min-height:80px;resize:vertical" maxlength="600" placeholder="Description publique affichée sur le profil vendeur"></textarea></div>
       <div class="mfg2">
@@ -2394,13 +2415,32 @@ async function sendMsgUser(){
     if(btn){btn.disabled=false;btn.classList.remove('is-loading');}
   }
 }
-function editUser(id){var u=_allUsers.find(function(u){return String(u.id)===String(id);});if(!u)return;sel('mu-id').value=u.id;sel('mu-name').value=u.name||'';sel('mu-pseudo').value=u.pseudo||'';sel('mu-company').value=u.company||'';var mb=sel('mu-bio');if(mb)mb.value=u.bio||'';sel('mu-email').value=u.email||'';sel('mu-plan').value=u.plan||'Essentiel';sel('mu-status').value=u.status||'active';sel('mu-rating').value=u.rating||0;sel('mu-certified').checked=u.certified||false;sel('mu-free').checked=u.is_free||false;var map=sel('mu-addon-photos');if(map)map.checked=u.addon_photos||false;var mfd=sel('mu-founder');if(mfd)mfd.checked=u.founder||false;
+function editUser(id){var u=_allUsers.find(function(u){return String(u.id)===String(id);});if(!u)return;sel('mu-id').value=u.id;sel('mu-name').value=u.name||'';sel('mu-pseudo').value=u.pseudo||'';sel('mu-company').value=u.company||'';var mb=sel('mu-bio');if(mb)mb.value=u.bio||'';sel('mu-email').value=u.email||'';sel('mu-email').dataset.orig=u.email||'';sel('mu-email-warn').style.display='none';sel('mu-city').value=u.city||'';sel('mu-country').value=u.country||'';sel('mu-website').value=u.website_url||'';sel('mu-whatsapp').value=u.whatsapp||'';sel('mu-avatar').value=u.avatar_url||'';sel('mu-banner').value=u.banner_url||'';sel('mu-specialties').value=u.specialties||'';sel('mu-lang').value=u.lang||'fr';sel('mu-plan').value=u.plan||'Essentiel';sel('mu-status').value=u.status||'active';sel('mu-rating').value=u.rating||0;sel('mu-certified').checked=u.certified||false;sel('mu-free').checked=u.is_free||false;var map=sel('mu-addon-photos');if(map)map.checked=u.addon_photos||false;var mfd=sel('mu-founder');if(mfd)mfd.checked=u.founder||false;
   var mst=sel('mu-seller-type');if(mst)mst.value=u.seller_type||'';
   var mip=sel('mu-is-pro');if(mip)mip.checked=u.is_pro||false;var r=parseInt(u.rating)||0;document.querySelectorAll('#mu-stars [data-star]').forEach(function(s){s.style.color=parseInt(s.dataset.star)<=r?'#f5c518':'rgba(200,220,240,.2)';});openM('mUser');}
+function muOnEmailInput(){var orig=(sel('mu-email').dataset.orig||'').trim().toLowerCase();var cur=sel('mu-email').value.trim().toLowerCase();var changed=orig&&cur&&orig!==cur;sel('mu-email-warn').style.display=changed?'block':'none';if(changed)sel('mu-email-new-preview').textContent=cur;}
 async function saveUserM(){var id=sel('mu-id').value;var _r=parseInt(sel('mu-rating').value)||null;var isFree=sel('mu-free').checked;var isPro=sel('mu-is-pro')?sel('mu-is-pro').checked:false;var sellerType=sel('mu-seller-type')?sel('mu-seller-type').value:'';var addonPhotos=sel('mu-addon-photos')?sel('mu-addon-photos').checked:false;var isFounder=sel('mu-founder')?sel('mu-founder').checked:false;
   var _prevUser=_allUsers.find(function(u){return String(u.id)===String(id);});var _prevStatus=_prevUser?_prevUser.status:null;
-  var body={name:sel('mu-name').value,pseudo:sel('mu-pseudo')?sel('mu-pseudo').value.trim():null,company:sel('mu-company')?sel('mu-company').value.trim():null,bio:sel('mu-bio')?sel('mu-bio').value.trim():null,plan:sel('mu-plan').value,status:sel('mu-status').value,rating:_r,certified:sel('mu-certified').checked,is_free:isFree,is_pro:isPro,seller_type:sellerType,addon_photos:addonPhotos,founder:isFounder};try{
+  var oldEmail=(_prevUser&&_prevUser.email)||'';var newEmail=sel('mu-email').value.trim().toLowerCase();var emailChanged=oldEmail&&newEmail&&oldEmail.toLowerCase()!==newEmail;
+  if(emailChanged&&!confirm('Changer l\'email de '+oldEmail+' vers '+newEmail+' ?\n\nLe membre devra se reconnecter avec le nouvel email. Cette action modifie son compte de connexion ET toutes ses données liées (annonces, messages, favoris, alertes).'))return;
+  var body={name:sel('mu-name').value,pseudo:sel('mu-pseudo')?sel('mu-pseudo').value.trim():null,company:sel('mu-company')?sel('mu-company').value.trim():null,bio:sel('mu-bio')?sel('mu-bio').value.trim():null,website_url:sel('mu-website')?sel('mu-website').value.trim():null,whatsapp:sel('mu-whatsapp')?sel('mu-whatsapp').value.trim():null,avatar_url:sel('mu-avatar')?sel('mu-avatar').value.trim():null,banner_url:sel('mu-banner')?sel('mu-banner').value.trim():null,specialties:sel('mu-specialties')?sel('mu-specialties').value.trim():null,lang:sel('mu-lang')?sel('mu-lang').value:'fr',plan:sel('mu-plan').value,status:sel('mu-status').value,rating:_r,certified:sel('mu-certified').checked,is_free:isFree,is_pro:isPro,seller_type:sellerType,addon_photos:addonPhotos,founder:isFounder};try{
+  /* Changement d'email (2026-11-29) : d'abord côté auth.users via la fonction
+     serveur (seule détentrice de la service_role key), AVANT tout PATCH sur
+     public.users — si l'auth échoue, on annule tout pour ne jamais désynchroniser
+     le login réel du membre et ses données. */
+  if(emailChanged){
+    var _authTok=await _sbRefresh();if(!_authTok&&_sbToken)_authTok=_sbToken;
+    var rEmail=await fetch('/api/stripe-admin',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+_authTok},body:JSON.stringify({action:'change-member-email',oldEmail:oldEmail,newEmail:newEmail})});
+    var jEmail=await rEmail.json().catch(function(){return{};});
+    if(!rEmail.ok||!jEmail.ok){showToast('Changement d\'email refusé : '+(jEmail.error||rEmail.status));return;}
+    body.email=newEmail;
+  }
   var uEmail=sel('mu-email').value;
+  /* Ville/Pays (2026-11-29) : colonnes ajoutées par une migration SQL distincte
+     (supabase/add-city-country-to-users.sql) — appel séparé qui échoue
+     silencieusement (colonne absente) sans bloquer le reste de l'enregistrement
+     tant que la migration n'a pas été appliquée côté Supabase. */
+  try{await sb('PATCH','users','id=eq.'+id,{city:sel('mu-city').value.trim()||null,country:sel('mu-country').value.trim()||null});}catch(eCity){console.warn('Ville/Pays (migration non appliquée ?):',eCity.message);}
   /* Diagnostic : vérifier que la RLS reconnaît bien ce compte avant le PATCH.
      Un SELECT sur la ligne cible avec le jeton admin : s'il revient vide,
      c'est que la RLS ne donne pas accès (le compte connecté n'est pas admin
@@ -2418,7 +2458,18 @@ async function saveUserM(){var id=sel('mu-id').value;var _r=parseInt(sel('mu-rat
      mauvais compte connecté) — on le détecte au lieu d'afficher un faux succès. */
   var rUsers=await sb('PATCH','users','id=eq.'+id,body);
   if(!Array.isArray(rUsers)||!rUsers.length){showToast('Aucune ligne modifiée — connectez-vous avec contact@aircraft2sell.eu.');return;}
-  var uEmail=sel('mu-email').value;
+  if(emailChanged){
+    /* Propagation de l'email sur toutes les tables où il est dupliqué —
+       best-effort chacune (un échec isolé ne doit pas masquer le succès
+       principal, déjà confirmé par le PATCH users ci-dessus). */
+    try{await sb('PATCH','listings','seller_email=eq.'+encodeURIComponent(oldEmail),{seller_email:newEmail},true);}catch(ePropL){console.warn('Propagation email annonces:',ePropL.message);}
+    try{await sb('PATCH','messages','sender_email=eq.'+encodeURIComponent(oldEmail),{sender_email:newEmail},true);}catch(ePropM1){console.warn('Propagation email messages (expéditeur):',ePropM1.message);}
+    try{await sb('PATCH','messages','receiver_email=eq.'+encodeURIComponent(oldEmail),{receiver_email:newEmail},true);}catch(ePropM2){console.warn('Propagation email messages (destinataire):',ePropM2.message);}
+    try{await sb('PATCH','favorites','user_email=eq.'+encodeURIComponent(oldEmail),{user_email:newEmail},true);}catch(ePropF){console.warn('Propagation email favoris:',ePropF.message);}
+    try{await sb('PATCH','search_alerts','email=eq.'+encodeURIComponent(oldEmail),{email:newEmail},true);}catch(ePropA){console.warn('Propagation email alertes:',ePropA.message);}
+    uEmail=newEmail;
+    logAdmin('user.email_change','user',id,{from:oldEmail,to:newEmail});
+  }
   if(uEmail){
     /* Certification/note propagées aux annonces : séparé du try principal,
        un échec ici ne doit pas masquer le succès de la mise à jour membre. */
