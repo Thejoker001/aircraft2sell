@@ -213,17 +213,18 @@ async function changeMemberEmail(req, res) {
        isolé n'annule pas les autres, déjà l'email réel (le plus important)
        est changé avec succès à ce stade. */
   const propagated = {};
-  const sb2 = async (table, filterCol, filterVal, body) => {
+  const sb2 = async (table, filterCol, filterVal, body, key) => {
       const url = `${process.env.SUPABASE_URL}/rest/v1/${table}?${filterCol}=eq.${encodeURIComponent(filterVal)}`;
       const r = await fetch(url, { method: 'PATCH', headers: svcHeaders, body: JSON.stringify(body) });
-      if (!r.ok) { propagated[table] = `erreur ${r.status}`; return; }
+      const label = key || table;
+      if (!r.ok) { propagated[label] = `erreur ${r.status}`; return; }
       const rows = await r.json().catch(() => []);
-      propagated[table] = Array.isArray(rows) ? rows.length : 0;
+      propagated[label] = Array.isArray(rows) ? rows.length : 0;
     };
     await sb2('users', 'email', oldEmail, { email: newEmail });
     await sb2('listings', 'seller_email', oldEmail, { seller_email: newEmail });
-    await sb2('messages', 'sender_email', oldEmail, { sender_email: newEmail });
-    await sb2('messages', 'receiver_email', oldEmail, { receiver_email: newEmail });
+    await sb2('messages', 'sender_email', oldEmail, { sender_email: newEmail }, 'messages_sent');
+    await sb2('messages', 'receiver_email', oldEmail, { receiver_email: newEmail }, 'messages_received');
     await sb2('favorites', 'user_email', oldEmail, { user_email: newEmail });
     await sb2('search_alerts', 'email', oldEmail, { email: newEmail });
 
