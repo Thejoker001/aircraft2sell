@@ -180,6 +180,14 @@ async function changeMemberEmail(req, res) {
   }
   if (oldEmail === newEmail) return res.status(200).json({ ok: true, unchanged: true });
 
+  const svc2 = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const svcHeaders = {
+    apikey: svc2,
+    Authorization: 'Bearer ' + svc2,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  };
+
   try {
     const existing = await findAuthUserByEmail(newEmail);
     if (existing) return res.status(409).json({ error: 'Cet email est déjà utilisé par un autre compte' });
@@ -187,21 +195,39 @@ async function changeMemberEmail(req, res) {
     const authUser = await findAuthUserByEmail(oldEmail);
     if (!authUser) return res.status(404).json({ error: 'Compte Auth introuvable pour cet email — membre créé avant la mise en place de Supabase Auth ?' });
 
-    const svc2 = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const upd = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/users/${authUser.id}`, {
       method: 'PUT',
-      headers: {
-        apikey: svc2,
-        Authorization: 'Bearer ' + svc2,
-        'Content-Type': 'application/json',
-      },
+      headers: svcHeaders,
       body: JSON.stringify({ email: newEmail, email_confirm: true }),
     });
     if (!upd.ok) {
       const t = await upd.text();
       return res.status(502).json({ error: `GoTrue update ${upd.status} : ${t.slice(0, 200)}` });
     }
-    return res.status(200).json({ ok: true, authId: authUser.id });
+
+    /* Propagation côté serveur avec la service_role (contourne la RLS) —
+       plus fiable qu'un PATCH client avec le JWT admin : constaté en test
+       réel que `favorites` n'a pas de policy UPDATE pour authenticated,
+       le client aurait échoué silencieusement (0 ligne, pas d'erreur
+       levée côté PostgREST). Chaque table est indépendante : un échec
+       isolé n'annule pas les autres, déjà l'email réel (le plus important)
+       est changé avec succès à ce stade. */
+  const propagated = {};
+  const sb2 = async (table, filterCol, filterVal, body) => {
+      const url = `${process.env.SUPABASE_URL}/rest/v1/${table}?${filterCol}=eq.${encodeURIComponent(filterVal)}`;
+      const r = await fetch(url, { method: 'PATCH', headers: svcHeaders, body: JSON.stringify(body) });
+      if (!r.ok) { propagated[table] = `erreur ${r.status}`; return; }
+      const rows = await r.json().catch(() => []);
+      propagated[table] = Array.isArray(rows) ? rows.length : 0;
+    };
+    await sb2('users', 'email', oldEmail, { email: newEmail });
+    await sb2('listings', 'seller_email', oldEmail, { seller_email: newEmail });
+    await sb2('messages', 'sender_email', oldEmail, { sender_email: newEmail });
+    await sb2('messages', 'receiver_email', oldEmail, { receiver_email: newEmail });
+    await sb2('favorites', 'user_email', oldEmail, { user_email: newEmail });
+    await sb2('search_alerts', 'email', oldEmail, { email: newEmail });
+
+    return res.status(200).json({ ok: true, authId: authUser.id, propagated });
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }

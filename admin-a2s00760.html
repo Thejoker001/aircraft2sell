@@ -2424,16 +2424,18 @@ async function saveUserM(){var id=sel('mu-id').value;var _r=parseInt(sel('mu-rat
   var oldEmail=(_prevUser&&_prevUser.email)||'';var newEmail=sel('mu-email').value.trim().toLowerCase();var emailChanged=oldEmail&&newEmail&&oldEmail.toLowerCase()!==newEmail;
   if(emailChanged&&!confirm('Changer l\'email de '+oldEmail+' vers '+newEmail+' ?\n\nLe membre devra se reconnecter avec le nouvel email. Cette action modifie son compte de connexion ET toutes ses données liées (annonces, messages, favoris, alertes).'))return;
   var body={name:sel('mu-name').value,pseudo:sel('mu-pseudo')?sel('mu-pseudo').value.trim():null,company:sel('mu-company')?sel('mu-company').value.trim():null,bio:sel('mu-bio')?sel('mu-bio').value.trim():null,website_url:sel('mu-website')?sel('mu-website').value.trim():null,whatsapp:sel('mu-whatsapp')?sel('mu-whatsapp').value.trim():null,avatar_url:sel('mu-avatar')?sel('mu-avatar').value.trim():null,banner_url:sel('mu-banner')?sel('mu-banner').value.trim():null,specialties:sel('mu-specialties')?sel('mu-specialties').value.trim():null,lang:sel('mu-lang')?sel('mu-lang').value:'fr',plan:sel('mu-plan').value,status:sel('mu-status').value,rating:_r,certified:sel('mu-certified').checked,is_free:isFree,is_pro:isPro,seller_type:sellerType,addon_photos:addonPhotos,founder:isFounder};try{
-  /* Changement d'email (2026-11-29) : d'abord côté auth.users via la fonction
-     serveur (seule détentrice de la service_role key), AVANT tout PATCH sur
-     public.users — si l'auth échoue, on annule tout pour ne jamais désynchroniser
-     le login réel du membre et ses données. */
+  /* Changement d'email (2026-11-29) : entièrement délégué à la fonction serveur
+     (service_role), AVANT tout PATCH client sur public.users — testé en réel :
+     un PATCH client avec le JWT admin échoue SILENCIEUSEMENT sur `favorites`
+     (pas de policy RLS UPDATE pour authenticated, 0 ligne sans erreur). Le
+     serveur gère donc lui-même toute la propagation (users/listings/messages/
+     favorites/search_alerts) avec la service_role qui contourne la RLS. */
   if(emailChanged){
     var _authTok=await _sbRefresh();if(!_authTok&&_sbToken)_authTok=_sbToken;
     var rEmail=await fetch('/api/stripe-admin',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+_authTok},body:JSON.stringify({action:'change-member-email',oldEmail:oldEmail,newEmail:newEmail})});
     var jEmail=await rEmail.json().catch(function(){return{};});
     if(!rEmail.ok||!jEmail.ok){showToast('Changement d\'email refusé : '+(jEmail.error||rEmail.status));return;}
-    body.email=newEmail;
+    logAdmin('user.email_change','user',id,{from:oldEmail,to:newEmail,propagated:jEmail.propagated});
   }
   var uEmail=sel('mu-email').value;
   /* Ville/Pays (2026-11-29) : colonnes ajoutées par une migration SQL distincte
@@ -2458,18 +2460,7 @@ async function saveUserM(){var id=sel('mu-id').value;var _r=parseInt(sel('mu-rat
      mauvais compte connecté) — on le détecte au lieu d'afficher un faux succès. */
   var rUsers=await sb('PATCH','users','id=eq.'+id,body);
   if(!Array.isArray(rUsers)||!rUsers.length){showToast('Aucune ligne modifiée — connectez-vous avec contact@aircraft2sell.eu.');return;}
-  if(emailChanged){
-    /* Propagation de l'email sur toutes les tables où il est dupliqué —
-       best-effort chacune (un échec isolé ne doit pas masquer le succès
-       principal, déjà confirmé par le PATCH users ci-dessus). */
-    try{await sb('PATCH','listings','seller_email=eq.'+encodeURIComponent(oldEmail),{seller_email:newEmail},true);}catch(ePropL){console.warn('Propagation email annonces:',ePropL.message);}
-    try{await sb('PATCH','messages','sender_email=eq.'+encodeURIComponent(oldEmail),{sender_email:newEmail},true);}catch(ePropM1){console.warn('Propagation email messages (expéditeur):',ePropM1.message);}
-    try{await sb('PATCH','messages','receiver_email=eq.'+encodeURIComponent(oldEmail),{receiver_email:newEmail},true);}catch(ePropM2){console.warn('Propagation email messages (destinataire):',ePropM2.message);}
-    try{await sb('PATCH','favorites','user_email=eq.'+encodeURIComponent(oldEmail),{user_email:newEmail},true);}catch(ePropF){console.warn('Propagation email favoris:',ePropF.message);}
-    try{await sb('PATCH','search_alerts','email=eq.'+encodeURIComponent(oldEmail),{email:newEmail},true);}catch(ePropA){console.warn('Propagation email alertes:',ePropA.message);}
-    uEmail=newEmail;
-    logAdmin('user.email_change','user',id,{from:oldEmail,to:newEmail});
-  }
+  if(emailChanged)uEmail=newEmail;
   if(uEmail){
     /* Certification/note propagées aux annonces : séparé du try principal,
        un échec ici ne doit pas masquer le succès de la mise à jour membre. */
