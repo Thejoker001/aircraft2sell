@@ -474,7 +474,11 @@ export default async function handler(req, res) {
   // Mode SSR (audit 05/11/2026) : rendu public non authentifié d'une fiche
   // annonce avec meta tags réels, routé depuis vercel.json uniquement quand
   // /listing.html (ou en/, et/) porte un ?id=. Voir modeSeo ci-dessus.
-  if (req.method === 'GET' && req.query && req.query.mode === 'seo') {
+  // HEAD doit être accepté ici au même titre que GET : certains crawlers/outils
+  // (et Node lui-même tronque le corps automatiquement pour HEAD) font un HEAD
+  // avant le GET réel — sans ce cas, la requête retombait sur le flux authentifié
+  // ci-dessous et renvoyait un 401 trompeur sur une route pourtant publique.
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.query && req.query.mode === 'seo') {
     await modeSeo(req, res, url, cle);
     return;
   }
