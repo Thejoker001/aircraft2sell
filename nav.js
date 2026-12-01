@@ -187,7 +187,7 @@ window.A2SFavs = (function(){
   var LANG_NAMES = { fr:'Français', en:'English', et:'Eesti' };
   var TRANSLATED_PAGES = ['index.html','search.html','listing.html','post-listing.html',
     'avions-legers.html','jets-affaires.html','helicopteres.html','turboprops.html',
-    'ulm.html','avions-de-ligne.html','blog.html','guide-acheteur.html',
+    'ulm.html','avions-de-ligne.html','planeurs.html','voltige.html','experimental.html','warbird.html','blog.html','guide-acheteur.html',
     'assurance-aeronef-guide.html','comment-financer-avion-leger.html','copropriete-avion-guide.html',
     'cout-entretien-avion-leger.html','delai-vente-avion.html','documents-obligatoires-vente-avion.html',
     'immatriculation-aeronef-europe.html','importer-avion-usa-europe.html','inspection-pre-achat-avion.html',
@@ -320,7 +320,7 @@ window.A2SFavs = (function(){
     { key:'planeur',  icon:'ulm',         page:'planeurs.html',        title:'catPlaneur',  desc:'dPlaneur' },
     { key:'voltige',  icon:'refresh',     page:'voltige.html',         title:'catVoltige',  desc:'dVoltige' },
     { key:'experimental', icon:'wrench',  page:'experimental.html',    title:'catExperimental', desc:'dExperimental' },
-    { key:'warbird',  icon:'rocket',      page:'avions-de-ligne.html', title:'catWarbird',  desc:'dWarbird' }
+    { key:'warbird',  icon:'rocket',      page:'warbird.html', title:'catWarbird',  desc:'dWarbird' }
   ];
   var CURRENCIES = ['EUR','USD','GBP','CHF','CAD','AUD','JPY','SEK','NOK','DKK','PLN','AED'];
   var SYMS = {EUR:'€',USD:'$',GBP:'£',CHF:'Fr',CAD:'CA$',AUD:'AU$',JPY:'¥',SEK:'kr',NOK:'kr',DKK:'kr',PLN:'zł',AED:'AED'};

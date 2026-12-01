@@ -60,6 +60,7 @@ PRIORITY = {
     'planeurs.html': (0.78, 'weekly'),
     'voltige.html': (0.78, 'weekly'),
     'experimental.html': (0.78, 'weekly'),
+    'warbird.html': (0.78, 'weekly'),
     'pro-dealers.html': (0.82, 'weekly'),
     'guide-acheteur.html': (0.82, 'monthly'),
     'avions-de-ligne.html': (0.80, 'weekly'),
