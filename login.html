@@ -279,14 +279,9 @@ document.addEventListener('click', function (e) {
           <h1>Créer un compte</h1>
           <p class="auth-sub">Gratuit, sans carte bancaire. Vous pourrez publier votre première annonce dès la validation.</p>
           <div id="register-alert"></div>
-          <div class="form-grid">
-            <div class="field"><label for="regFirst">Prénom</label><input type="text" class="inp" id="regFirst" placeholder="Arthur" autocomplete="given-name" required></div>
-            <div class="field"><label for="regLast">Nom</label><input type="text" class="inp" id="regLast" placeholder="Fleck" autocomplete="family-name" required></div>
-          </div>
           <div class="field">
-            <label for="regPseudo">Pseudo public <span class="req">*</span></label>
-            <input type="text" class="inp" id="regPseudo" placeholder="ex. AvioPilote75" maxlength="30" data-action="checkPseudo" data-args='["__value__"]' required>
-            <div class="field-hint" id="pseudoHint">Affiché sur vos annonces. 3 à 30 caractères : lettres, chiffres, _ - .</div>
+            <label for="regFirst">Nom complet</label>
+            <input type="text" class="inp" id="regFirst" placeholder="Arthur Fleck" autocomplete="name" required>
           </div>
           <div class="field">
             <label for="regEmail">Adresse email</label>
@@ -296,10 +291,6 @@ document.addEventListener('click', function (e) {
             <label for="regPw">Mot de passe</label>
             <div class="input-group has-icon has-action"><i data-icon="lock"></i><input type="password" class="inp" id="regPw" placeholder="8 caractères minimum" data-action="checkStrength" data-args='["__value__"]' autocomplete="new-password" required><button class="inp-action" type="button" data-action="togglePw" data-args='["regPw","__this__"]' aria-label="Afficher le mot de passe"><i data-icon="eye"></i></button></div>
             <div class="pw-bars" aria-hidden="true"><div class="pw-bar" id="b1"></div><div class="pw-bar" id="b2"></div><div class="pw-bar" id="b3"></div><div class="pw-bar" id="b4"></div></div>
-          </div>
-          <div class="field">
-            <label for="regPwConf">Confirmer le mot de passe</label>
-            <div class="input-group has-icon has-action"><i data-icon="lock"></i><input type="password" class="inp" id="regPwConf" placeholder="Répétez le mot de passe" autocomplete="new-password" required><button class="inp-action" type="button" data-action="togglePw" data-args='["regPwConf","__this__"]' aria-label="Afficher le mot de passe"><i data-icon="eye"></i></button></div>
           </div>
           <label class="check" style="margin-bottom:1.25rem">
             <input type="checkbox" id="regTerms">
@@ -417,16 +408,16 @@ async function handleLogin(e){
         }
       }
     }catch(banErr){ if(banErr.message&&banErr.message.indexOf('banni')!==-1) throw banErr; }
-    /* Applique le pseudo/nom choisis à l'inscription si la confirmation
-       email a empêché leur sauvegarde immédiate (cf. handleRegister).
-       Best-effort : pseudo-gate.js reste le filet de sécurité en cas
-       d'échec (pseudo déjà pris, autre appareil, etc.). */
+    /* Applique le nom choisi à l'inscription si la confirmation email a
+       empêché sa sauvegarde immédiate (cf. handleRegister). Le pseudo est
+       désormais toujours choisi après coup via set-pseudo.html (pseudo-gate.js),
+       même parcours que les inscriptions Google OAuth — simplifié le
+       01/12/2026 pour réduire la friction du formulaire d'inscription. */
     try{
       var pending=JSON.parse(localStorage.getItem('a2s_pending_profile')||'null');
       if(pending&&pending.email===email){
-        await fetch(SB+'/rest/v1/users?email=eq.'+encodeURIComponent(email),{method:'PATCH',headers:{'apikey':SK,'Authorization':'Bearer '+d.access_token,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({name:pending.name,pseudo:pending.pseudo})});
+        await fetch(SB+'/rest/v1/users?email=eq.'+encodeURIComponent(email),{method:'PATCH',headers:{'apikey':SK,'Authorization':'Bearer '+d.access_token,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({name:pending.name})});
         localStorage.setItem('a2s_user_name',pending.name);
-        localStorage.setItem('a2s_user_pseudo',pending.pseudo);
         localStorage.removeItem('a2s_pending_profile');
       }
     }catch(ePend){}
@@ -437,27 +428,16 @@ async function handleLogin(e){
   finally{btn.disabled=false;btn.classList.remove('is-loading');}
 }
 
-function checkPseudo(v){
-  var hint=document.getElementById('pseudoHint'),inp=document.getElementById('regPseudo');
-  if(!v){hint.textContent='Affiché sur vos annonces. 3 à 30 caractères : lettres, chiffres, _ - .';hint.style.color='';inp.classList.remove('err');return;}
-  var ok=/^[a-zA-Z0-9_.\-À-ÖØ-öø-ÿĀ-ž]{3,30}$/.test(v);
-  hint.textContent=ok?'Pseudo disponible au format attendu.':'Uniquement lettres, chiffres, _ - . (3 à 30 caractères).';
-  hint.style.color=ok?'var(--a2s-success)':'var(--a2s-danger)';
-  inp.classList.toggle('err',!ok);
-}
 async function handleRegister(e){
   if(e)e.preventDefault();
   clearAlert('register');
-  var first=document.getElementById('regFirst').value.trim(),last=document.getElementById('regLast').value.trim(),
-      pseudo=document.getElementById('regPseudo').value.trim(),email=document.getElementById('regEmail').value.trim().toLowerCase(),
-      pw=document.getElementById('regPw').value,pwc=document.getElementById('regPwConf').value;
-  if(!first||!last||!pseudo||!email||!pw){showAlert('register','Remplissez tous les champs, y compris votre pseudo.','err');return;}
-  if(!/^[a-zA-Z0-9_.\-À-ÖØ-öø-ÿĀ-ž]{3,30}$/.test(pseudo)){showAlert('register','Pseudo invalide : 3 à 30 caractères, lettres, chiffres, _ - .','err');return;}
+  var fullName=document.getElementById('regFirst').value.trim(),
+      email=document.getElementById('regEmail').value.trim().toLowerCase(),
+      pw=document.getElementById('regPw').value;
+  if(!fullName||!email||!pw){showAlert('register','Remplissez tous les champs.','err');return;}
   if(pw.length<8){showAlert('register','Le mot de passe doit contenir au moins 8 caractères.','err');return;}
-  if(pw!==pwc){showAlert('register','Les deux mots de passe ne correspondent pas.','err');return;}
   if(!document.getElementById('regTerms').checked){showAlert('register','Acceptez les conditions d\'utilisation pour continuer.','err');return;}
   var btn=document.getElementById('registerBtn');btn.disabled=true;btn.classList.add('is-loading');
-  var fullName=first+' '+last;
   try{
     /* Garde-fou bannissement (email + IP) : appelé AVANT la création du
        compte. Si l'email/IP est en liste noire permanente, on arrête ici
@@ -480,13 +460,12 @@ async function handleRegister(e){
       localStorage.setItem('a2s_logged_in','true');
       localStorage.setItem('a2s_user_email',email);
       localStorage.setItem('a2s_user_name',fullName);
-      localStorage.setItem('a2s_user_pseudo',pseudo);
-      /* PATCH, pas POST : le trigger serveur handle_new_user() a déjà créé la
-         ligne public.users dès le signup (sans pseudo, inconnu du trigger).
-         Un POST ici échouait systématiquement en 409 duplicate key (avalé
-         par le flux normal, aucun catch), donc le pseudo saisi n'était
-         JAMAIS enregistré. Corrigé le 2026-10-11 (audit inscription→publication). */
-      await fetch(SB+'/rest/v1/users?email=eq.'+encodeURIComponent(email),{method:'PATCH',headers:{'apikey':SK,'Authorization':'Bearer '+d.access_token,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({name:fullName,pseudo:pseudo,lang:'fr'})});
+      /* Pseudo NON demandé ici (simplifié le 01/12/2026) : public.users.name
+         est déjà posé par le trigger handle_new_user() depuis full_name, donc
+         ce PATCH ne reste utile que si le compte existait déjà sans nom.
+         Le pseudo sera demandé via set-pseudo.html (pseudo-gate.js) à la
+         première page authentifiée — même parcours que Google OAuth. */
+      await fetch(SB+'/rest/v1/users?email=eq.'+encodeURIComponent(email),{method:'PATCH',headers:{'apikey':SK,'Authorization':'Bearer '+d.access_token,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({name:fullName,lang:'fr'})});
       /* Campagne de prospection : si l'utilisateur arrive avec le marqueur
          de campagne, on tente l'attribution "Pro offert à vie" (5 places max,
          atomique côté base). L'échec ne doit jamais bloquer l'inscription. */
@@ -504,13 +483,13 @@ async function handleRegister(e){
       window.location.href=redirectUrl;
     }else{
       /* Confirmation email requise (cas normal en prod) : pas de token ici,
-         donc le PATCH ci-dessus n'a pas pu s'exécuter et le pseudo/nom
-         choisis seraient perdus. On les mémorise localement pour les
-         appliquer automatiquement à la première connexion réussie (voir
-         handleLogin) — pseudo-gate.js reste le filet de sécurité si
-         l'utilisateur confirme depuis un autre appareil/navigateur.
+         donc le PATCH ci-dessus n'a pas pu s'exécuter et le nom choisi
+         serait perdu. On le mémorise localement pour l'appliquer
+         automatiquement à la première connexion réussie (voir
+         handleLogin) — pseudo-gate.js reste le filet de sécurité pour le
+         pseudo si l'utilisateur confirme depuis un autre appareil/navigateur.
          Trouvé lors de l'audit du 22/10. */
-      try{localStorage.setItem('a2s_pending_profile',JSON.stringify({email:email,name:fullName,pseudo:pseudo}));}catch(ePend){}
+      try{localStorage.setItem('a2s_pending_profile',JSON.stringify({email:email,name:fullName}));}catch(ePend){}
       showAlert('register','Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.','ok');
     }
   }catch(err){showAlert('register',err.message,'err');}

@@ -280,14 +280,9 @@ document.addEventListener('click', function (e) {
           <h1>Create an account</h1>
           <p class="auth-sub">Free, no card required. You can post your first listing as soon as it's confirmed.</p>
           <div id="register-alert"></div>
-          <div class="form-grid">
-            <div class="field"><label for="regFirst">First name</label><input type="text" class="inp" id="regFirst" placeholder="Arthur" autocomplete="given-name" required></div>
-            <div class="field"><label for="regLast">Last name</label><input type="text" class="inp" id="regLast" placeholder="Fleck" autocomplete="family-name" required></div>
-          </div>
           <div class="field">
-            <label for="regPseudo">Public username <span class="req">*</span></label>
-            <input type="text" class="inp" id="regPseudo" placeholder="e.g. AvioPilote75" maxlength="30" data-action="checkPseudo" data-args='["__value__"]' required>
-            <div class="field-hint" id="pseudoHint">Shown on your listings. 3 to 30 characters: letters, numbers, _ - .</div>
+            <label for="regFirst">Full name</label>
+            <input type="text" class="inp" id="regFirst" placeholder="Arthur Fleck" autocomplete="name" required>
           </div>
           <div class="field">
             <label for="regEmail">Email address</label>
@@ -297,10 +292,6 @@ document.addEventListener('click', function (e) {
             <label for="regPw">Password</label>
             <div class="input-group has-icon has-action"><i data-icon="lock"></i><input type="password" class="inp" id="regPw" placeholder="8 characters minimum" data-action="checkStrength" data-args='["__value__"]' autocomplete="new-password" required><button class="inp-action" type="button" data-action="togglePw" data-args='["regPw","__this__"]' aria-label="Show password"><i data-icon="eye"></i></button></div>
             <div class="pw-bars" aria-hidden="true"><div class="pw-bar" id="b1"></div><div class="pw-bar" id="b2"></div><div class="pw-bar" id="b3"></div><div class="pw-bar" id="b4"></div></div>
-          </div>
-          <div class="field">
-            <label for="regPwConf">Confirm password</label>
-            <div class="input-group has-icon has-action"><i data-icon="lock"></i><input type="password" class="inp" id="regPwConf" placeholder="Repeat the password" autocomplete="new-password" required><button class="inp-action" type="button" data-action="togglePw" data-args='["regPwConf","__this__"]' aria-label="Show password"><i data-icon="eye"></i></button></div>
           </div>
           <label class="check" style="margin-bottom:1.25rem">
             <input type="checkbox" id="regTerms">
@@ -406,27 +397,16 @@ async function handleLogin(e){
   finally{btn.disabled=false;btn.classList.remove('is-loading');}
 }
 
-function checkPseudo(v){
-  var hint=document.getElementById('pseudoHint'),inp=document.getElementById('regPseudo');
-  if(!v){hint.textContent='Shown on your listings. 3 to 30 characters: letters, numbers, _ - .';hint.style.color='';inp.classList.remove('err');return;}
-  var ok=/^[a-zA-Z0-9_.\-À-ÖØ-öø-ÿĀ-ž]{3,30}$/.test(v);
-  hint.textContent=ok?'Username available in the expected format.':'Letters, numbers, _ - . only (3 to 30 characters).';
-  hint.style.color=ok?'var(--a2s-success)':'var(--a2s-danger)';
-  inp.classList.toggle('err',!ok);
-}
 async function handleRegister(e){
   if(e)e.preventDefault();
   clearAlert('register');
-  var first=document.getElementById('regFirst').value.trim(),last=document.getElementById('regLast').value.trim(),
-      pseudo=document.getElementById('regPseudo').value.trim(),email=document.getElementById('regEmail').value.trim().toLowerCase(),
-      pw=document.getElementById('regPw').value,pwc=document.getElementById('regPwConf').value;
-  if(!first||!last||!pseudo||!email||!pw){showAlert('register','Fill in all fields, including your username.','err');return;}
-  if(!/^[a-zA-Z0-9_.\-À-ÖØ-öø-ÿĀ-ž]{3,30}$/.test(pseudo)){showAlert('register','Invalid username: 3 to 30 characters, letters, numbers, _ - .','err');return;}
+  var fullName=document.getElementById('regFirst').value.trim(),
+      email=document.getElementById('regEmail').value.trim().toLowerCase(),
+      pw=document.getElementById('regPw').value;
+  if(!fullName||!email||!pw){showAlert('register','Fill in all fields.','err');return;}
   if(pw.length<8){showAlert('register','The password must contain at least 8 characters.','err');return;}
-  if(pw!==pwc){showAlert('register','The two passwords do not match.','err');return;}
   if(!document.getElementById('regTerms').checked){showAlert('register','Accept the terms of use to continue.','err');return;}
   var btn=document.getElementById('registerBtn');btn.disabled=true;btn.classList.add('is-loading');
-  var fullName=first+' '+last;
   try{
     /* Ban guard (email + IP) : called BEFORE account creation. If the
        email/IP is on the permanent blocklist, stop here and never call
@@ -448,13 +428,13 @@ async function handleRegister(e){
       localStorage.setItem('a2s_logged_in','true');
       localStorage.setItem('a2s_user_email',email);
       localStorage.setItem('a2s_user_name',fullName);
-      localStorage.setItem('a2s_user_pseudo',pseudo);
-      /* PATCH, not POST: the server trigger handle_new_user() already created
-         the public.users row at signup (without pseudo, unknown to the
-         trigger). A POST here always failed with 409 duplicate key (silently
-         swallowed, no catch), so the pseudo entered was NEVER saved.
-         Fixed 2026-10-11 (signup→publish audit). */
-      await fetch(SB+'/rest/v1/users?email=eq.'+encodeURIComponent(email),{method:'PATCH',headers:{'apikey':SK,'Authorization':'Bearer '+d.access_token,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({name:fullName,pseudo:pseudo,lang:'en'})});
+      /* Username/pseudo NOT asked here (simplified 2026-12-01): public.users.name
+         is already set by the handle_new_user() trigger from full_name, so
+         this PATCH is only useful if the account already existed without a
+         name. The username will be requested via set-pseudo.html
+         (pseudo-gate.js) on the first authenticated page — same path as
+         Google OAuth signups. */
+      await fetch(SB+'/rest/v1/users?email=eq.'+encodeURIComponent(email),{method:'PATCH',headers:{'apikey':SK,'Authorization':'Bearer '+d.access_token,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({name:fullName,lang:'en'})});
       /* Campagne de prospection : si l'utilisateur arrive avec le marqueur
          de campagne, on tente l'attribution "Pro offert à vie" (5 places max,
          atomique côté base). L'échec ne doit jamais bloquer l'inscription. */
