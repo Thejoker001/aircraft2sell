@@ -964,6 +964,7 @@ body.dense .kv{font-size:1.4rem}
             <option value="90">90 derniers jours</option>
           </select>
           <input type="text" class="filter-sel" id="msgs-search" placeholder="Filtrer par email…" oninput="filterThreads()" style="min-width:180px">
+          <button class="tb-btn danger" data-action="deleteMsgsByEmail" title="Supprime TOUS les messages envoyés/reçus par cette adresse, tous fils et toutes périodes confondus"><i data-icon="trash"></i>Supprimer tout de cet email</button>
           <button class="tb-btn" data-action="renderMsgs"><i data-icon="refresh"></i>Actualiser</button>
         </div>
         <div class="krow">
@@ -3829,6 +3830,20 @@ async function bulkDelete(){
   clearSelection('list');
   await refreshAll(); renderList();
   showToast(ok+' annonce(s) supprimée(s) et comptabilisée(s) comme vendue(s)' + (ko?' — '+ko+' en échec':''));
+}
+
+async function bulkDeleteMsgs(){
+  var ids = selectedIds('msgs');
+  if(!ids.length) return;
+  if(!confirm('Supprimer '+ids.length+' conversation'+(ids.length>1?'s':'')+' (tous les messages de chaque fil) ?')) return;
+  var ok=0, ko=0;
+  for(var i=0;i<ids.length;i++){
+    try { await sb('DELETE','messages','thread_id=eq.'+encodeURIComponent(ids[i])); logAdmin('bulk.delete','thread',ids[i],{}); ok++; }
+    catch(e){ ko++; }
+  }
+  clearSelection('msgs');
+  await renderMsgs();
+  showToast(ok+' conversation(s) supprimée(s)' + (ko?' — '+ko+' en échec':''));
 }
 
 /* ── Tri des colonnes ── */
