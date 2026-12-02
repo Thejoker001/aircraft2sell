@@ -1241,6 +1241,9 @@ body.dense .kv{font-size:1.4rem}
       <!-- Description -->
       <div class="mfg"><label>Description</label><textarea id="ml-desc" style="min-height:100px;resize:vertical"></textarea></div>
 
+      <!-- Vidéo (YouTube/Vimeo) -->
+      <div class="mfg"><label>Lien vidéo (YouTube ou Vimeo)</label><input type="url" id="ml-video" placeholder="https://www.youtube.com/watch?v=..."></div>
+
       <!-- Photos existantes -->
       <div class="mfg" id="ml-photos-wrap" style="display:none">
         <label>Photos <span style="color:var(--a2s-text-faint);font-size:.62rem">(glisser pour réordonner · cliquer sur la croix pour supprimer · 1ère = couverture)</span></label>
@@ -1644,7 +1647,7 @@ async function sbAll(table,baseParams){
 }
 
 /* ── MAPPING ── */
-function sbToL(r){return{id:r.id,make:r.make,model:r.model,year:r.year,price:r.price,currency:r.currency||'EUR',category:r.category,airport:r.airport,desc:r.description,status:r.status||'pending',sellerName:r.seller_name,sellerEmail:r.seller_email,views:r.views||0,enquiries:r.enquiries||0,submittedAt:r.submitted_at,photos:Array.isArray(r.photos)?r.photos:[],seller_rating:r.seller_rating,seller_certified:r.seller_certified,title:[r.make,r.model,r.year?'('+r.year+')':''].filter(Boolean).join(' ')};}
+function sbToL(r){return{id:r.id,make:r.make,model:r.model,year:r.year,price:r.price,currency:r.currency||'EUR',category:r.category,airport:r.airport,desc:r.description,status:r.status||'pending',sellerName:r.seller_name,sellerEmail:r.seller_email,views:r.views||0,enquiries:r.enquiries||0,submittedAt:r.submitted_at,photos:Array.isArray(r.photos)?r.photos:[],seller_rating:r.seller_rating,seller_certified:r.seller_certified,video_url:r.video_url,title:[r.make,r.model,r.year?'('+r.year+')':''].filter(Boolean).join(' ')};}
 
 /* ── JOURNAL D'AUDIT (S9) ──
    Trace chaque action admin dans la table admin_logs (qui/quoi/quand).
@@ -2271,6 +2274,7 @@ function editListing(id) {
   sel('ml-status').value  = l.status||'pending';
   sel('ml-seller').value  = l.sellerEmail||'';
   sel('ml-desc').value    = l.desc||'';
+  sel('ml-video').value   = l.video_url||'';
   // Catégorie : auto-détecter depuis la marque, sinon garder celle de l\'annonce
   var autoCat = mlGetCatFromMake(l.make);
   sel('ml-cat').value = autoCat || l.category || 'light';
@@ -2367,6 +2371,7 @@ async function saveListingM() {
     status:      sel('ml-status').value,
     category:    sel('ml-cat').value,
     description: sel('ml-desc').value.trim(),
+    video_url:   sel('ml-video').value.trim()||null,
   };
   if(photos !== undefined) body.photos = photos;
   try {
