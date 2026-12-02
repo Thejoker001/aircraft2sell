@@ -964,7 +964,7 @@ body.dense .kv{font-size:1.4rem}
             <option value="90">90 derniers jours</option>
           </select>
           <input type="text" class="filter-sel" id="msgs-search" placeholder="Filtrer par email…" oninput="filterThreads()" style="min-width:180px">
-          <button class="tb-btn danger" data-action="deleteMsgsByEmail" title="Supprime TOUS les messages envoyés/reçus par cette adresse, tous fils et toutes périodes confondus"><i data-icon="trash"></i>Supprimer tout de cet email</button>
+          <button class="tb-btn warn" data-action="deleteMsgsByEmail" title="Supprime TOUS les messages envoyés/reçus par cette adresse, tous fils et toutes périodes confondus"><i data-icon="trash"></i>Supprimer tout de cet email</button>
           <button class="tb-btn" data-action="renderMsgs"><i data-icon="refresh"></i>Actualiser</button>
         </div>
         <div class="krow">
@@ -3844,6 +3844,24 @@ async function bulkDeleteMsgs(){
   clearSelection('msgs');
   await renderMsgs();
   showToast(ok+' conversation(s) supprimée(s)' + (ko?' — '+ko+' en échec':''));
+}
+
+async function deleteMsgsByEmail(){
+  var email=(sel('msgs-search').value||'').trim();
+  if(!email){showToast('Indiquez un email dans le champ de recherche');return;}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){showToast('Email invalide');return;}
+  if(!confirm('Supprimer DÉFINITIVEMENT tous les messages (tous fils, toutes périodes) envoyés OU reçus par '+email+' ?\n\nCette action est irréversible.'))return;
+  try{
+    var filter='or=(sender_email.eq.'+encodeURIComponent(email)+',receiver_email.eq.'+encodeURIComponent(email)+')';
+    var before=await sb('GET','messages',filter+'&select=id');
+    var n=(before||[]).length;
+    if(!n){showToast('Aucun message trouvé pour '+email);return;}
+    await sb('DELETE','messages',filter);
+    logAdmin('bulk.delete','message',email,{count:n,reason:'purge email'});
+    sel('msgs-search').value='';
+    await renderMsgs();
+    showToast(n+' message(s) de '+email+' supprimé(s)');
+  }catch(e){showToast('Erreur : '+e.message);}
 }
 
 /* ── Tri des colonnes ── */
