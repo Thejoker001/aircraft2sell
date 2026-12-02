@@ -249,22 +249,27 @@ async function modeSeo(req, res, url, cle) {
     model: propre(listing.model),
     productionDate: listing.year ? String(listing.year) : '',
     category: NOMS_CATEGORIE[listing.category] || listing.category || '',
-    offers: {
-      '@type': 'Offer',
-      price: listing.price || '0',
-      priceCurrency: listing.currency || 'EUR',
-      priceValidUntil: (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); })(),
-      validFrom: listing.submitted_at ? String(listing.submitted_at).slice(0, 10) : (listing.created_at ? String(listing.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)),
-      availability: 'https://schema.org/InStock',
-      itemCondition: 'https://schema.org/UsedCondition',
-      url: canonicalUrl,
-      // Vendeur : particulier (nom renseigné à l'annonce) ou Aircraft2Sell en
-      // repli — jamais vide, Google signale ce champ manquant sinon.
-      seller: {
-        '@type': listing.seller_certified ? 'Organization' : 'Person',
-        name: propre(listing.seller_name) || 'Aircraft2Sell',
+    // Pas de prix renseigné ("Prix sur demande" côté affichage) -> on OMET le
+    // bloc offers plutôt que d'envoyer price:"0" à Google (lu littéralement
+    // comme un aéronef gratuit — faux et nuisible au rich snippet/SEO).
+    ...(listing.price ? {
+      offers: {
+        '@type': 'Offer',
+        price: listing.price,
+        priceCurrency: listing.currency || 'EUR',
+        priceValidUntil: (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); })(),
+        validFrom: listing.submitted_at ? String(listing.submitted_at).slice(0, 10) : (listing.created_at ? String(listing.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)),
+        availability: 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/UsedCondition',
+        url: canonicalUrl,
+        // Vendeur : particulier (nom renseigné à l'annonce) ou Aircraft2Sell en
+        // repli — jamais vide, Google signale ce champ manquant sinon.
+        seller: {
+          '@type': listing.seller_certified ? 'Organization' : 'Person',
+          name: propre(listing.seller_name) || 'Aircraft2Sell',
+        },
       },
-    },
+    } : {}),
   };
   // Fil d'Ariane (BreadcrumbList), séparé du schema Product — Accueil > Catégorie > Annonce.
   const siteRoot = copie.base.replace(/listing\.html$/, '');
