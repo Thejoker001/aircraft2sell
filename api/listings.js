@@ -311,7 +311,12 @@ async function modeSeo(req, res, url, cle) {
     + `<meta property="og:description" content="${esc(description)}">\n`
     + `<meta property="og:url" content="${esc(canonicalUrl)}">\n`
     + (videoEmbed ? `<meta property="og:video" content="${esc(videoEmbed)}">\n` : '')
-    + `<script type="application/ld+json" id="listing-schema">${JSON.stringify(schema)}</script>\n`
+    // Produit sans prix ("Prix sur demande") -> pas de schema Product du
+    // tout : Google exige offers/review/aggregateRating, et offers exige un
+    // price réel (voir doc Google Product snippet). L'annonce reste indexée
+    // normalement, juste sans rich snippet Product (sinon erreur critique
+    // GSC "Il faut indiquer offers/review/aggregateRating").
+    + (listing.price ? `<script type="application/ld+json" id="listing-schema">${JSON.stringify(schema)}</script>\n` : '')
     + `<script type="application/ld+json" id="listing-breadcrumb-schema">${JSON.stringify(breadcrumb)}</script>\n`
     + (videoSchema ? `<script type="application/ld+json" id="listing-video-schema">${JSON.stringify(videoSchema)}</script>\n` : '')
     + `</head>`;
