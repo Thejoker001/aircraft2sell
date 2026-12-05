@@ -1058,6 +1058,10 @@ function showToast(msg){var el=document.getElementById('toast');if(!el)return;el
 function injectSchema(l){
   var existing=document.getElementById('listing-schema');
   if(existing)existing.remove();
+  // Pole hinda ("Hind küsimisel") -> Product schema'i ei lisata: Google
+  // nõuab offers/review/aggregateRating ja offers nõuab tegelikku hinda.
+  // Fiktiivne price:0 loetakse sõna-sõnalt "tasuta" (kriitiline GSC viga).
+  if(!l.price)return;
   var cur={EUR:'EUR',USD:'USD',GBP:'GBP',CHF:'CHF'}[l.currency||'EUR']||'EUR';
   var vehicleTitle=[l.make,l.model,l.year?'('+l.year+')':''].filter(Boolean).join(' ');
   var schema={
@@ -1073,7 +1077,7 @@ function injectSchema(l){
     "category":CAT_NAMES[l.category]||l.category||'',
     "offers":{
       "@type":"Offer",
-      "price":l.price||'0',
+      "price":l.price,
       "priceCurrency":cur,
       /* Google recommande priceValidUntil : sans lui, l'offre peut être ignorée. */
       "priceValidUntil":(function(){var d=new Date();d.setFullYear(d.getFullYear()+1);return d.toISOString().slice(0,10);})(),
