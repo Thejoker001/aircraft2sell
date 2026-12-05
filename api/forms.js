@@ -196,6 +196,94 @@ async function handleTestimonial(req, res) {
   }
 }
 
+/* ── kind=wanted : GET (annonces "je recherche" publiées) / POST (dépôt, modéré) ── */
+const CAT_VALIDES_WANTED = ['light', 'jet', 'turbo', 'heli', 'ulm', 'planeur', 'voltige', 'experimental', 'warbird'];
+
+async function handleWanted(req, res) {
+  if (req.method === 'GET') {
+    try {
+      const r = await supabase(
+        'wanted_ads?status=eq.live&order=created_at.desc&limit=100' +
+        '&select=id,name,category,make,max_price,min_year,country,message,created_at'
+      );
+      if (!r.ok) {
+        res.status(502).json({ error: 'Supabase ' + r.status + ' : ' + (await r.text()).slice(0, 200) });
+        return;
+      }
+      const rows = await r.json();
+      res.status(200).json(Array.isArray(rows) ? rows : []);
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+    return;
+  }
+
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Méthode non autorisée' });
+    return;
+  }
+
+  const b = (req.body && typeof req.body === 'object') ? req.body : {};
+  const name = String(b.name || '').trim();
+  const email = String(b.email || '').trim().toLowerCase();
+  const category = CAT_VALIDES_WANTED.includes(b.category) ? b.category : null;
+  const make = String(b.make || '').trim();
+  const maxPrice = (b.max_price != null && b.max_price !== '' && !isNaN(Number(b.max_price))) ? Number(b.max_price) : null;
+  const minYear = (b.min_year != null && b.min_year !== '' && !isNaN(parseInt(b.min_year, 10))) ? parseInt(b.min_year, 10) : null;
+  const country = String(b.country || '').trim();
+  const message = String(b.message || '').trim();
+
+  if (!isEmail(email)) {
+    return res.status(400).json({ error: 'Email invalide' });
+  }
+  if (name.length > 80) {
+    return res.status(400).json({ error: 'name trop long (80 caractères max)' });
+  }
+  if (make.length > 80) {
+    return res.status(400).json({ error: 'make trop long (80 caractères max)' });
+  }
+  if (country.length > 80) {
+    return res.status(400).json({ error: 'country trop long (80 caractères max)' });
+  }
+  if (message.length > 500) {
+    return res.status(400).json({ error: 'message trop long (500 caractères max)' });
+  }
+  if (!category && !make && !message) {
+    return res.status(400).json({ error: 'Indiquez au moins une catégorie, une marque ou un message' });
+  }
+  if (!SB_URL || !SB_KEY) {
+    return res.status(500).json({ error: 'Configuration Supabase absente' });
+  }
+
+  try {
+    const r = await supabase('wanted_ads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({
+        name: name || null,
+        email,
+        category,
+        make: make || null,
+        max_price: maxPrice,
+        min_year: minYear,
+        country: country || null,
+        message: message || null,
+        status: 'pending',
+      }),
+    });
+    const txt = await r.text();
+    if (!r.ok) {
+      return res.status(502).json({ error: 'Supabase ' + r.status + ' : ' + txt.slice(0, 200) });
+    }
+    let rows = [];
+    try { rows = JSON.parse(txt || '[]'); } catch (e) { rows = []; }
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    return res.status(201).json({ ok: true, id: row && row.id != null ? row.id : null });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
@@ -204,6 +292,7 @@ module.exports = async function handler(req, res) {
 
   if (kind === 'report') return handleReport(req, res);
   if (kind === 'testimonial') return handleTestimonial(req, res);
+  if (kind === 'wanted') return handleWanted(req, res);
 
-  return res.status(400).json({ error: 'kind manquant ou invalide (report | testimonial)' });
+  return res.status(400).json({ error: 'kind manquant ou invalide (report | testimonial | wanted)' });
 };

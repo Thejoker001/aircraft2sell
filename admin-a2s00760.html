@@ -570,6 +570,7 @@ body.dense .kv{font-size:1.4rem}
       <button type="button" class="sn" id="sn-stats" data-action="showTab" data-args='["stats","__this__"]'><span class="sn-ico"><i data-icon="bar-chart"></i></span><span class="sn-txt">Statistiques</span><span class="sn-key">8</span></button>
       <button type="button" class="sn" id="sn-msgs" data-action="showTab" data-args='["msgs","__this__"]'><span class="sn-ico"><i data-icon="mail"></i></span><span class="sn-txt">Messages</span><span class="sn-badge nb-blue" id="msgs-badge" style="display:none"></span><span class="sn-key">9</span></button>
       <button type="button" class="sn" id="sn-reports" data-action="showTab" data-args='["reports","__this__"]'><span class="sn-ico"><i data-icon="alert-triangle"></i></span><span class="sn-txt">Signalements</span><span class="sn-badge nb-red" id="badge-reports" style="display:none"></span><span class="sn-key">10</span></button>
+      <button type="button" class="sn" id="sn-wanted" data-action="showTab" data-args='["wanted","__this__"]'><span class="sn-ico"><i data-icon="search"></i></span><span class="sn-txt">Je recherche</span><span class="sn-badge nb-red" id="badge-wanted" style="display:none"></span></button>
       <button type="button" class="sn" id="sn-set" data-action="showTab" data-args='["set","__this__"]'><span class="sn-ico"><i data-icon="settings"></i></span><span class="sn-txt">Paramètres</span><span class="sn-key">0</span></button>
     </nav>
 
@@ -963,6 +964,7 @@ body.dense .kv{font-size:1.4rem}
             <option value="90">90 derniers jours</option>
           </select>
           <input type="text" class="filter-sel" id="msgs-search" placeholder="Filtrer par email…" oninput="filterThreads()" style="min-width:180px">
+          <button class="tb-btn warn" data-action="deleteMsgsByEmail" title="Supprime TOUS les messages envoyés/reçus par cette adresse, tous fils et toutes périodes confondus"><i data-icon="trash"></i>Supprimer tout de cet email</button>
           <button class="tb-btn" data-action="renderMsgs"><i data-icon="refresh"></i>Actualiser</button>
         </div>
         <div class="krow">
@@ -970,17 +972,25 @@ body.dense .kv{font-size:1.4rem}
           <div class="kc g"><div class="kl">Non lus</div><div class="kv" id="msg-unread">—</div></div>
           <div class="kc b"><div class="kl">Conversations</div><div class="kv" id="msg-threads">—</div></div>
         </div>
+        <!-- Actions groupées : apparaît dès qu'une conversation est cochée. -->
+        <div class="bulkbar" id="bulk-msgs">
+          <span class="bb-count">0 sélectionnée</span>
+          <div class="bb-spacer"></div>
+          <button type="button" class="danger" data-action="bulkDeleteMsgs"><i data-icon="trash"></i>Supprimer</button>
+          <button type="button" data-action="clearSelection" data-args='["msgs"]'>Annuler</button>
+        </div>
         <div class="card">
           <div class="tbl-wrap">
             <table>
               <thead><tr>
+                <th class="row-check"><input type="checkbox" data-action="toggleAllRows" data-args='["msgs","__this__"]' aria-label="Tout sélectionner"></th>
                 <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Participants</th>
                 <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Annonce</th>
                 <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Dernier message</th>
                 <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Date</th>
                 <th style="padding:.6rem .9rem"></th>
               </tr></thead>
-              <tbody id="msgs-body"><tr><td colspan="5" class="loading-row">Chargement…</td></tr></tbody>
+              <tbody id="msgs-body"><tr><td colspan="6" class="loading-row">Chargement…</td></tr></tbody>
             </table>
           </div>
           <div id="pager-msgs"></div>
@@ -1011,6 +1021,34 @@ body.dense .kv{font-size:1.4rem}
                 <th style="padding:.6rem .9rem"></th>
               </tr></thead>
               <tbody id="reports-body"><tr><td colspan="7" class="loading-row">Chargement…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- JE RECHERCHE (wanted_ads) -->
+      <div class="sec" id="tab-wanted">
+        <div class="toolbar">
+          <div class="sec-title"><em>Je recherche</em> — annonces acheteurs</div>
+          <button class="tb-btn" data-action="renderWanted"><i data-icon="refresh"></i>Actualiser</button>
+        </div>
+        <div class="krow">
+          <div class="kc"><div class="kl">Total</div><div class="kv" id="wanted-total">—</div></div>
+          <div class="kc r"><div class="kl">En attente</div><div class="kv" id="wanted-pending">—</div></div>
+          <div class="kc g"><div class="kl">Publiées</div><div class="kv" id="wanted-live">—</div></div>
+        </div>
+        <div class="card">
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr>
+                <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Acheteur</th>
+                <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Critères</th>
+                <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Message</th>
+                <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Date</th>
+                <th style="text-align:left;padding:.6rem .9rem;font-size:.62rem;color:var(--a2s-text-faint);font-weight:600;letter-spacing:.1em;text-transform:uppercase">Statut</th>
+                <th style="padding:.6rem .9rem"></th>
+              </tr></thead>
+              <tbody id="wanted-body"><tr><td colspan="6" class="loading-row">Chargement…</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -1202,6 +1240,9 @@ body.dense .kv{font-size:1.4rem}
 
       <!-- Description -->
       <div class="mfg"><label>Description</label><textarea id="ml-desc" style="min-height:100px;resize:vertical"></textarea></div>
+
+      <!-- Vidéo (YouTube/Vimeo) -->
+      <div class="mfg"><label>Lien vidéo (YouTube ou Vimeo)</label><input type="url" id="ml-video" placeholder="https://www.youtube.com/watch?v=..."></div>
 
       <!-- Photos existantes -->
       <div class="mfg" id="ml-photos-wrap" style="display:none">
@@ -1606,7 +1647,7 @@ async function sbAll(table,baseParams){
 }
 
 /* ── MAPPING ── */
-function sbToL(r){return{id:r.id,make:r.make,model:r.model,year:r.year,price:r.price,currency:r.currency||'EUR',category:r.category,airport:r.airport,desc:r.description,status:r.status||'pending',sellerName:r.seller_name,sellerEmail:r.seller_email,views:r.views||0,enquiries:r.enquiries||0,submittedAt:r.submitted_at,photos:Array.isArray(r.photos)?r.photos:[],seller_rating:r.seller_rating,seller_certified:r.seller_certified,title:[r.make,r.model,r.year?'('+r.year+')':''].filter(Boolean).join(' ')};}
+function sbToL(r){return{id:r.id,make:r.make,model:r.model,year:r.year,price:r.price,currency:r.currency||'EUR',category:r.category,airport:r.airport,desc:r.description,status:r.status||'pending',sellerName:r.seller_name,sellerEmail:r.seller_email,views:r.views||0,enquiries:r.enquiries||0,submittedAt:r.submitted_at,photos:Array.isArray(r.photos)?r.photos:[],seller_rating:r.seller_rating,seller_certified:r.seller_certified,video_url:r.video_url,title:[r.make,r.model,r.year?'('+r.year+')':''].filter(Boolean).join(' ')};}
 
 /* ── JOURNAL D'AUDIT (S9) ──
    Trace chaque action admin dans la table admin_logs (qui/quoi/quand).
@@ -1774,13 +1815,13 @@ function statusPill(s){if(s==='live')return'<span class="pill p-live">Publiée</
 function planPill(p){if(p==='Pro')return'<span class="pill p-pro">Pro</span>';if(p==='Aviateur')return'<span class="pill p-avi">Aviateur</span>';return'<span class="pill p-ess">Essentiel</span>';}
 
 /* ── STATE ── */
-var TABS=['dash','mod','list','new','users','verif','subs','partners','inspectors','stats','msgs','reports','set'];
+var TABS=['dash','mod','list','new','users','verif','subs','partners','inspectors','stats','msgs','reports','wanted','set'];
 var CURRENT_TAB='dash';
 var CAT_ICON={light:'plane-light',jet:'jet',turbo:'turboprop',heli:'helicopter',ulm:'ulm',planeur:'ulm',voltige:'refresh',experimental:'wrench',warbird:'rocket'};
 var _allListings=[],_allUsers=[];
 
 /* ── NAV ── */
-var TITLES={dash:'Tableau de <em>bord</em>',mod:'File de <em>modération</em>',list:'Toutes les <em>annonces</em>',new:'Créer une <em>annonce</em>',users:'Gestion des <em>membres</em>',verif:'Vérifications <em>identité</em>',subs:'<em>Abonnements</em>',partners:'<em>Partenaires</em>',inspectors:'<em>Annuaire</em> des inspecteurs',stats:'<em>Statistiques</em>',reports:'Gestion des <em>signalements</em>',set:'<em>Paramètres</em>'};
+var TITLES={dash:'Tableau de <em>bord</em>',mod:'File de <em>modération</em>',list:'Toutes les <em>annonces</em>',new:'Créer une <em>annonce</em>',users:'Gestion des <em>membres</em>',verif:'Vérifications <em>identité</em>',subs:'<em>Abonnements</em>',partners:'<em>Partenaires</em>',inspectors:'<em>Annuaire</em> des inspecteurs',stats:'<em>Statistiques</em>',reports:'Gestion des <em>signalements</em>',wanted:'<em>Je recherche</em> — acheteurs',set:'<em>Paramètres</em>'};
 function showTab(id,navEl){
   TABS.forEach(function(t){var s=sel('tab-'+t);if(s)s.style.display='none';});
   document.querySelectorAll('.sn').forEach(function(n){n.classList.remove('active');});
@@ -1793,7 +1834,7 @@ function showTab(id,navEl){
       if(id==='mod')renderMod();if(id==='list')renderList();if(id==='users')renderUsers();if(id==='verif')loadVerifRequests();if(id==='subs')renderSubs();if(id==='stats')renderStats();if(id==='msgs')renderMsgs();if(id==='reports')renderReports();
     });return;
   }
-  if(id==='mod')renderMod();if(id==='list')renderList();if(id==='users')renderUsers();if(id==='verif')loadVerifRequests();if(id==='subs')renderSubs();if(id==='partners')renderPartners();if(id==='inspectors')renderInspectors();if(id==='stats')renderStats();if(id==='msgs')renderMsgs();if(id==='reports')renderReports();if(id==='set')loadAuditLogs();
+  if(id==='mod')renderMod();if(id==='list')renderList();if(id==='users')renderUsers();if(id==='verif')loadVerifRequests();if(id==='subs')renderSubs();if(id==='partners')renderPartners();if(id==='inspectors')renderInspectors();if(id==='stats')renderStats();if(id==='msgs')renderMsgs();if(id==='reports')renderReports();if(id==='wanted')renderWanted();if(id==='set')loadAuditLogs();
 }
 
 /* ── REFRESH ── */
@@ -2233,6 +2274,7 @@ function editListing(id) {
   sel('ml-status').value  = l.status||'pending';
   sel('ml-seller').value  = l.sellerEmail||'';
   sel('ml-desc').value    = l.desc||'';
+  sel('ml-video').value   = l.video_url||'';
   // Catégorie : auto-détecter depuis la marque, sinon garder celle de l\'annonce
   var autoCat = mlGetCatFromMake(l.make);
   sel('ml-cat').value = autoCat || l.category || 'light';
@@ -2329,6 +2371,7 @@ async function saveListingM() {
     status:      sel('ml-status').value,
     category:    sel('ml-cat').value,
     description: sel('ml-desc').value.trim(),
+    video_url:   sel('ml-video').value.trim()||null,
   };
   if(photos !== undefined) body.photos = photos;
   try {
@@ -2893,7 +2936,7 @@ function buildThreads(msgs){
 async function renderMsgs(){
   var days=parseInt((sel('msgs-period')||{value:'30'}).value)||30;
   var el=sel('msgs-body');
-  if(el)el.innerHTML='<tr><td colspan="5" class="loading-row">Chargement…</td></tr>';
+  if(el)el.innerHTML='<tr><td colspan="6" class="loading-row">Chargement…</td></tr>';
   try{
     var since=new Date(Date.now()-days*86400000).toISOString();
     var rows=await sb('GET','messages','created_at=gte.'+since+'&order=created_at.desc&limit=1000');
@@ -2939,6 +2982,7 @@ async function renderThreadRows(threads){
     var unread=t.unread>0;
     var preview=esc((t.last.content||'').slice(0,80));
     return '<tr style="'+(unread?'background:rgba(232,160,32,.04)':'')+'">'
+      +'<td class="row-check"><input type="checkbox" data-id="'+esc(t.thread_id)+'" data-action="toggleRow" data-args=\'["msgs","'+esc(t.thread_id)+'","__this__"]\' aria-label="Sélectionner"></td>'
       +'<td style="padding:.65rem .9rem;color:var(--a2s-text);font-weight:'+(unread?'700':'400')+'">'+esc(parts.join(' / '))+(unread?' <span style="color:var(--a2s-accent);font-size:.6rem">'+t.unread+' NON LU</span>':'')+'</td>'
       +'<td style="padding:.65rem .9rem;color:var(--a2s-text-muted);font-size:.78rem">'+esc(title)+'</td>'
       +'<td style="padding:.65rem .9rem;color:var(--a2s-text-muted);font-size:.78rem;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+preview+'</td>'
@@ -2950,6 +2994,12 @@ async function renderThreadRows(threads){
   }).join('');
   var pg=sel('pager-msgs');
   if(pg)pg.innerHTML=pagerHTML('msgs',{slice:slice,page:_pageMsgs,total:total,count:threads.length});
+  /* Restaure les cases cochées après un re-rendu (tri, pagination, filtre). */
+  selectedIds('msgs').forEach(function(id){
+    var b=document.querySelector('#tab-msgs .row-check input[data-id="'+id+'"]');
+    if(b){ b.checked=true; var tr=b.closest('tr'); if(tr) tr.classList.add('is-selected'); }
+  });
+  renderBulkBar('msgs');
 }
 function findThread(threadId){return _allThreads.find(function(t){return t.thread_id===threadId;});}
 function viewThread(threadId){
@@ -3082,7 +3132,7 @@ async function delReport(id){
 }
 async function unpublishFromReport(reportId,listingId){
   if(!listingId){showToast('Annonce introuvable pour ce signalement');return;}
-  if(!confirm("Dépublier cette annonce ? Elle sera rejetée et masquée du site."))return;
+  if(!confirm("Dépublier cette annonce ? Elle sera rejetée et masquée du site.")) return;
   try{
     await sb('PATCH','listings','id=eq.'+listingId,{status:'rejected',rejection_reason:'Annonce signalée par un utilisateur'},true);
     await sb('PATCH','reports','id=eq.'+reportId,{status:'done'});
@@ -3093,6 +3143,71 @@ async function unpublishFromReport(reportId,listingId){
     renderReports();
   }catch(e){showToast('Erreur : '+e.message);}
 }
+
+/* ── JE RECHERCHE (wanted_ads) ──
+   Onglet admin dédié : modération des annonces "je recherche" déposées par
+   des acheteurs (public.wanted_ads). pending -> live (publiée sur
+   recherches.html) ou rejected (masquée, jamais affichée publiquement). */
+var _allWanted=[];
+var CAT_LABEL_WANTED={light:'Avion léger',jet:"Jet d'affaires",turbo:'Turbopropulseur',heli:'Hélicoptère',ulm:'ULM',planeur:'Planeur',voltige:'Voltige',experimental:'Expérimental',warbird:'Avion militaire'};
+async function renderWanted(){
+  var el=sel('wanted-body');if(el)el.innerHTML='<tr><td colspan="6" class="loading-row">Chargement…</td></tr>';
+  try{
+    var rows=await sb('GET','wanted_ads','order=created_at.desc&limit=200&select=*');
+    _allWanted=rows||[];
+    var pending=_allWanted.filter(function(w){return w.status==='pending';}).length;
+    var live=_allWanted.filter(function(w){return w.status==='live';}).length;
+    setText('wanted-total',_allWanted.length.toLocaleString('fr-FR'));
+    setText('wanted-pending',pending.toLocaleString('fr-FR'));
+    setText('wanted-live',live.toLocaleString('fr-FR'));
+    var tb=sel('wanted-body');if(!tb)return;
+    if(!_allWanted.length){tb.innerHTML='<tr><td colspan="6" class="loading-row">Aucune recherche déposée</td></tr>';return;}
+    tb.innerHTML=_allWanted.map(function(w){
+      var crit=[CAT_LABEL_WANTED[w.category]||w.category,w.make,w.max_price?'≤ '+Number(w.max_price).toLocaleString('fr-FR')+' €':'',w.min_year?'dès '+w.min_year:'',w.country].filter(Boolean).join(' · ')||'—';
+      var pill=w.status==='live'?'<span class="pill p-live">Publiée</span>':(w.status==='rejected'?'<span class="pill p-rej">Rejetée</span>':(w.status==='fulfilled'?'<span class="pill p-live">Pourvue</span>':'<span class="pill p-pend">En attente</span>'));
+      return '<tr>'
+        +'<td style="padding:.65rem .9rem;color:var(--a2s-text);font-weight:500">'+esc(w.name||'Acheteur')+'<div style="color:var(--a2s-text-faint);font-size:.7rem">'+esc(w.email||'')+'</div></td>'
+        +'<td style="padding:.65rem .9rem;color:var(--a2s-text-muted);font-size:.78rem;max-width:220px">'+esc(crit)+'</td>'
+        +'<td style="padding:.65rem .9rem;color:var(--a2s-text-muted);font-size:.76rem;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+esc(w.message||'')+'">'+esc(w.message||'—')+'</td>'
+        +'<td style="padding:.65rem .9rem;color:var(--a2s-text-faint);font-size:.68rem;white-space:nowrap">'+fmtDate(w.created_at)+'</td>'
+        +'<td style="padding:.65rem .9rem">'+pill+'</td>'
+        +'<td style="padding:.65rem .9rem"><div class="acts">'
+        +(w.status==='pending'?'<button class="act ap" data-action="approveWanted" data-args="['+w.id+']" title="Publier">'+A2SIcon('check')+'</button>':'')
+        +(w.status!=='rejected'?'<button class="act rj" data-action="rejectWanted" data-args="['+w.id+']" title="Rejeter">'+A2SIcon('close')+'</button>':'')
+        +'<button class="act rj" data-action="delWanted" data-args="['+w.id+']" title="Supprimer">'+A2SIcon('trash')+'</button>'
+        +'</div></td></tr>';
+    }).join('');
+  }catch(e){
+    console.error('renderWanted:',e);
+    var tb2=sel('wanted-body');if(tb2)tb2.innerHTML='<tr><td colspan="6" style="color:var(--a2s-danger);font-size:.8rem">Erreur : '+esc(e.message)+'</td></tr>';
+  }
+}
+async function approveWanted(id){
+  try{
+    await sb('PATCH','wanted_ads','id=eq.'+id,{status:'live'});
+    logAdmin('wanted.approve','wanted_ads',String(id),{});
+    showToast('Recherche publiée');
+    renderWanted();
+  }catch(e){showToast('Erreur : '+e.message);}
+}
+async function rejectWanted(id){
+  try{
+    await sb('PATCH','wanted_ads','id=eq.'+id,{status:'rejected'});
+    logAdmin('wanted.reject','wanted_ads',String(id),{});
+    showToast('Recherche rejetée');
+    renderWanted();
+  }catch(e){showToast('Erreur : '+e.message);}
+}
+async function delWanted(id){
+  if(!confirm('Supprimer définitivement cette recherche ?'))return;
+  try{
+    await sb('DELETE','wanted_ads','id=eq.'+id);
+    logAdmin('wanted.delete','wanted_ads',String(id),{});
+    showToast('Recherche supprimée');
+    renderWanted();
+  }catch(e){showToast('Erreur : '+e.message);}
+}
+
 
 /* ── PARTENAIRES ──
    CRUD sur public.partners (RLS : lecture publique restreinte aux lignes
@@ -3720,6 +3835,38 @@ async function bulkDelete(){
   clearSelection('list');
   await refreshAll(); renderList();
   showToast(ok+' annonce(s) supprimée(s) et comptabilisée(s) comme vendue(s)' + (ko?' — '+ko+' en échec':''));
+}
+
+async function bulkDeleteMsgs(){
+  var ids = selectedIds('msgs');
+  if(!ids.length) return;
+  if(!confirm('Supprimer '+ids.length+' conversation'+(ids.length>1?'s':'')+' (tous les messages de chaque fil) ?')) return;
+  var ok=0, ko=0;
+  for(var i=0;i<ids.length;i++){
+    try { await sb('DELETE','messages','thread_id=eq.'+encodeURIComponent(ids[i])); logAdmin('bulk.delete','thread',ids[i],{}); ok++; }
+    catch(e){ ko++; }
+  }
+  clearSelection('msgs');
+  await renderMsgs();
+  showToast(ok+' conversation(s) supprimée(s)' + (ko?' — '+ko+' en échec':''));
+}
+
+async function deleteMsgsByEmail(){
+  var email=(sel('msgs-search').value||'').trim();
+  if(!email){showToast('Indiquez un email dans le champ de recherche');return;}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){showToast('Email invalide');return;}
+  if(!confirm('Supprimer DÉFINITIVEMENT tous les messages (tous fils, toutes périodes) envoyés OU reçus par '+email+' ?\n\nCette action est irréversible.'))return;
+  try{
+    var filter='or=(sender_email.eq.'+encodeURIComponent(email)+',receiver_email.eq.'+encodeURIComponent(email)+')';
+    var before=await sb('GET','messages',filter+'&select=id');
+    var n=(before||[]).length;
+    if(!n){showToast('Aucun message trouvé pour '+email);return;}
+    await sb('DELETE','messages',filter);
+    logAdmin('bulk.delete','message',email,{count:n,reason:'purge email'});
+    sel('msgs-search').value='';
+    await renderMsgs();
+    showToast(n+' message(s) de '+email+' supprimé(s)');
+  }catch(e){showToast('Erreur : '+e.message);}
 }
 
 /* ── Tri des colonnes ── */

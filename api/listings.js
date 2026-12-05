@@ -104,6 +104,17 @@ PAYS.et = PAYS.en;
 /** Normalise les espaces (certaines saisies vendeur ont des espaces en trop : "Cessna " + "Citation"). */
 const propre = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
+/** Extrait un embed YouTube/Vimeo depuis video_url — même regex que renderVideoSection()
+ *  côté client (listing-page.html), pour rester cohérent entre SSR et rendu JS. */
+function videoEmbedUrl(url) {
+  if (!url || typeof url !== 'string') return null;
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,15})/i);
+  if (yt) return 'https://www.youtube.com/embed/' + encodeURIComponent(yt[1]);
+  const vim = url.match(/vimeo\.com\/(\d+)/i);
+  if (vim) return 'https://player.vimeo.com/video/' + encodeURIComponent(vim[1]);
+  return null;
+}
+
 /**
  * Pré-rendu HTML du corps de la fiche (H1, fil d'Ariane, caractéristiques,
  * description, prix) : le crawler lit un vrai contenu unique par annonce au lieu
@@ -201,6 +212,19 @@ async function modeSeo(req, res, url, cle) {
   html = html.replace(/<link rel="alternate" hreflang="x-default" href="[^"]*">/, `<link rel="alternate" hreflang="x-default" href="${COPIE_SEO.fr.base}?id=${idEnc}">`);
 
   const photos = Array.isArray(listing.photos) ? listing.photos.filter((p) => typeof p === 'string' && /^https:\/\//.test(p)) : [];
+  // Lien vidéo YouTube/Vimeo (champ video_url) -> og:video + schema.org VideoObject,
+  // en complément du Product (jamais à la place) : améliore le partage social et le
+  // rich snippet pour les annonces qui en ont une (minoritaires, surtout jets/turbos).
+  const videoEmbed = videoEmbedUrl(listing.video_url);
+  const videoSchema = videoEmbed ? {
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name: title + ' — vidéo de présentation',
+    description: 'Vidéo de présentation de l\'aéronef ' + title,
+    thumbnailUrl: photos.length ? [photos[0]] : ['https://aircraft2sell.eu/og-image.png'],
+    uploadDate: listing.submitted_at ? String(listing.submitted_at).slice(0, 10) : (listing.created_at ? String(listing.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)),
+    embedUrl: videoEmbed,
+  } : null;
   // og:image = première photo de l'annonce (partage social parlant) ; l'image de
   // marque reste le repli. Les dimensions déclarées (1200x630) ne valent que
   // pour l'image de marque : on les retire quand on substitue une photo.
@@ -249,22 +273,27 @@ async function modeSeo(req, res, url, cle) {
     model: propre(listing.model),
     productionDate: listing.year ? String(listing.year) : '',
     category: NOMS_CATEGORIE[listing.category] || listing.category || '',
-    offers: {
-      '@type': 'Offer',
-      price: listing.price || '0',
-      priceCurrency: listing.currency || 'EUR',
-      priceValidUntil: (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); })(),
-      validFrom: listing.submitted_at ? String(listing.submitted_at).slice(0, 10) : (listing.created_at ? String(listing.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)),
-      availability: 'https://schema.org/InStock',
-      itemCondition: 'https://schema.org/UsedCondition',
-      url: canonicalUrl,
-      // Vendeur : particulier (nom renseigné à l'annonce) ou Aircraft2Sell en
-      // repli — jamais vide, Google signale ce champ manquant sinon.
-      seller: {
-        '@type': listing.seller_certified ? 'Organization' : 'Person',
-        name: propre(listing.seller_name) || 'Aircraft2Sell',
+    // Pas de prix renseigné ("Prix sur demande" côté affichage) -> on OMET le
+    // bloc offers plutôt que d'envoyer price:"0" à Google (lu littéralement
+    // comme un aéronef gratuit — faux et nuisible au rich snippet/SEO).
+    ...(listing.price ? {
+      offers: {
+        '@type': 'Offer',
+        price: listing.price,
+        priceCurrency: listing.currency || 'EUR',
+        priceValidUntil: (() => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); })(),
+        validFrom: listing.submitted_at ? String(listing.submitted_at).slice(0, 10) : (listing.created_at ? String(listing.created_at).slice(0, 10) : new Date().toISOString().slice(0, 10)),
+        availability: 'https://schema.org/InStock',
+        itemCondition: 'https://schema.org/UsedCondition',
+        url: canonicalUrl,
+        // Vendeur : particulier (nom renseigné à l'annonce) ou Aircraft2Sell en
+        // repli — jamais vide, Google signale ce champ manquant sinon.
+        seller: {
+          '@type': listing.seller_certified ? 'Organization' : 'Person',
+          name: propre(listing.seller_name) || 'Aircraft2Sell',
+        },
       },
-    },
+    } : {}),
   };
   // Fil d'Ariane (BreadcrumbList), séparé du schema Product — Accueil > Catégorie > Annonce.
   const siteRoot = copie.base.replace(/listing\.html$/, '');
@@ -281,8 +310,11 @@ async function modeSeo(req, res, url, cle) {
   const injection = `<meta property="og:title" content="${esc(ogTitle)}">\n`
     + `<meta property="og:description" content="${esc(description)}">\n`
     + `<meta property="og:url" content="${esc(canonicalUrl)}">\n`
+    + (videoEmbed ? `<meta property="og:video" content="${esc(videoEmbed)}">\n` : '')
     + `<script type="application/ld+json" id="listing-schema">${JSON.stringify(schema)}</script>\n`
-    + `<script type="application/ld+json" id="listing-breadcrumb-schema">${JSON.stringify(breadcrumb)}</script>\n</head>`;
+    + `<script type="application/ld+json" id="listing-breadcrumb-schema">${JSON.stringify(breadcrumb)}</script>\n`
+    + (videoSchema ? `<script type="application/ld+json" id="listing-video-schema">${JSON.stringify(videoSchema)}</script>\n` : '')
+    + `</head>`;
   html = html.replace('</head>', injection);
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');

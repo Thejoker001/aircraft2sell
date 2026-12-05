@@ -144,6 +144,17 @@ export function ipClient(req) {
   return req.headers['x-real-ip'] || req.socket?.remoteAddress || 'inconnue';
 }
 
+/** Code pays ISO 3166-1 alpha-2 du visiteur, déduit du header Cloudflare
+ *  `cf-ipcountry` (géolocalisation IP faite gratuitement par Cloudflare en
+ *  amont, aucun appel externe nécessaire). '' si absent (visite directe hors
+ *  proxy Cloudflare, ou IP non résolue par Cloudflare — 'XX' dans ce cas,
+ *  traité ici comme absent). */
+export function countryClient(req) {
+  const cc = req.headers['cf-ipcountry'];
+  if (!cc || cc === 'XX') return '';
+  return String(cc).trim().toUpperCase();
+}
+
 /**
  * Limitation de débit anti-spam (audit du 22/10) : au plus `limite` appels
  * par fenêtre de `fenetreSecondes` pour une même clé (typiquement

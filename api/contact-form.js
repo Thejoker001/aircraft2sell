@@ -7,7 +7,7 @@
  *
  * Corps accepté : { first, last, email, subject, message }
  */
-import { preambule, envoyer, gabarit, esc, ADMIN_EMAIL, ipClient, debitAutorise, entreeSuspecte } from './_lib.js';
+import { preambule, envoyer, gabarit, esc, ADMIN_EMAIL, ipClient, countryClient, debitAutorise, entreeSuspecte } from './_lib.js';
 
 const SUJETS = {
   support: 'Support / Problème technique',
@@ -26,11 +26,18 @@ function estEmailValide(e) {
   return typeof e === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 }
 
-/** Inscription newsletter — crée/actualise le contact Brevo avec opt-in, l'ajoute à la liste. */
+/** Inscription newsletter — crée/actualise le contact Brevo avec opt-in, l'ajoute à la liste.
+ *  Liste FR/EN choisie par PAYS réel du visiteur (header Cloudflare cf-ipcountry),
+ *  pas par la langue de la page où se trouvait le formulaire : France et Belgique
+ *  (toutes communautés linguistiques) reçoivent la newsletter FR, le reste EN —
+ *  demande explicite du 05/12/26. Si le pays est indéterminé (hors Cloudflare,
+ *  ou IP non résolue), on retombe sur la langue de page comme avant (best-effort). */
 async function inscrireNewsletter(req, res) {
   const corps = req.body || {};
   const email = String(corps.email || '').trim().toLowerCase();
   const lang = String(corps.lang || 'fr').trim().slice(0, 2);
+  const pays = countryClient(req);
+  const paysFrancophones = new Set(['FR', 'BE']);
 
   if (!estEmailValide(email)) {
     return res.status(400).json({ error: 'Email invalide' });
@@ -39,7 +46,9 @@ async function inscrireNewsletter(req, res) {
   const cle = process.env.BREVO_API_KEY;
   if (!cle) return res.status(500).json({ error: 'Configuration email absente' });
 
-  const listeNewsletter = lang === 'en' ? BREVO_NEWSLETTER_LIST_EN : BREVO_NEWSLETTER_LIST_FR;
+  const listeNewsletter = pays
+    ? (paysFrancophones.has(pays) ? BREVO_NEWSLETTER_LIST_FR : BREVO_NEWSLETTER_LIST_EN)
+    : (lang === 'en' ? BREVO_NEWSLETTER_LIST_EN : BREVO_NEWSLETTER_LIST_FR);
 
   try {
     const r = await fetch('https://api.brevo.com/v3/contacts', {
@@ -47,7 +56,7 @@ async function inscrireNewsletter(req, res) {
       headers: { 'api-key': cle, 'Content-Type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
         email,
-        attributes: { OPT_IN: true, _DETECTED_LANGUAGE: lang.toUpperCase() },
+        attributes: { OPT_IN: true, _DETECTED_LANGUAGE: lang.toUpperCase(), COUNTRY: pays || '' },
         listIds: [BREVO_NEWSLETTER_LIST_ID, listeNewsletter],
         updateEnabled: true,
       }),
