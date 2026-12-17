@@ -574,7 +574,7 @@ document.addEventListener('click', function (e) {
 
 <script src="icons.js?v=20261124b"></script>
 <script src="airports-data.js?v=20260928a" defer></script>
-<script>
+<script type="text/plain" id="a2sDeferredMain">
 /* ── CONFIG ── */
 function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function airportLabel(code){if(!code)return'';var c=String(code).toUpperCase().trim();var ap=(typeof A2S_AIRPORTS!=='undefined')?A2S_AIRPORTS[c]:null;return ap&&ap.name?c+' — '+ap.name:c;}
@@ -1348,6 +1348,32 @@ layoutMobileSidebar();
 window.addEventListener('resize',layoutMobileSidebar);
 
 load();
+</script>
+<script>
+/* Perf: le bloc principal ci-dessus est inerte (type="text/plain") pour ne
+   pas bloquer le thread principal pendant le parsing du body / le 1er paint
+   (notamment celui de l'image héro LCP déjà SSR dans le HTML). On le
+   réinjecte comme un vrai <script> (donc toujours en portée globale, pour
+   que nav.js continue de résoudre window['fn']) juste après le 1er paint. */
+(function(){
+  var a2sDone=false;
+  function a2sRunDeferredMain(){
+    if(a2sDone)return;
+    a2sDone=true;
+    var tag=document.getElementById('a2sDeferredMain');
+    if(!tag)return;
+    var s=document.createElement('script');
+    s.text=tag.textContent;
+    tag.parentNode.replaceChild(s,tag);
+  }
+  if(window.requestAnimationFrame){
+    requestAnimationFrame(function(){requestAnimationFrame(a2sRunDeferredMain);});
+  }
+  /* Filet de sécurité : si l'onglet est en arrière-plan au chargement,
+     requestAnimationFrame peut ne jamais se déclencher (throttling
+     navigateur) — un setTimeout garantit quand même l'exécution. */
+  setTimeout(a2sRunDeferredMain,50);
+})();
 </script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}

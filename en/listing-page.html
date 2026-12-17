@@ -571,7 +571,7 @@ document.addEventListener('click', function (e) {
 
 <script src="/icons.js?v=20261124b"></script>
 <script src="/airports-data.js?v=20260928a" defer></script>
-<script>
+<script type="text/plain" id="a2sDeferredMain">
 /* ── CONFIG ── */
 function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function airportLabel(code){if(!code)return'';var c=String(code).toUpperCase().trim();var ap=(typeof A2S_AIRPORTS!=='undefined')?A2S_AIRPORTS[c]:null;return ap&&ap.name?c+' — '+ap.name:c;}
@@ -1264,6 +1264,31 @@ function checkPriceHistory(listing){
 }
 
 load();
+</script>
+<script>
+/* Perf: the block above is inert (type="text/plain") so it does not block
+   the main thread while the body parses / before first paint (notably
+   the hero LCP image already SSR'd in the HTML). It is re-inserted as a
+   real <script> (still global scope, so nav.js keeps resolving
+   window['fn']) right after first paint. */
+(function(){
+  var a2sDone=false;
+  function a2sRunDeferredMain(){
+    if(a2sDone)return;
+    a2sDone=true;
+    var tag=document.getElementById('a2sDeferredMain');
+    if(!tag)return;
+    var s=document.createElement('script');
+    s.text=tag.textContent;
+    tag.parentNode.replaceChild(s,tag);
+  }
+  if(window.requestAnimationFrame){
+    requestAnimationFrame(function(){requestAnimationFrame(a2sRunDeferredMain);});
+  }
+  /* Safety net: if the tab is backgrounded at load, requestAnimationFrame
+     may never fire (browser throttling) — a setTimeout still runs it. */
+  setTimeout(a2sRunDeferredMain,50);
+})();
 </script>
 <script>
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}
