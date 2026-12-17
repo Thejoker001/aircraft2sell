@@ -256,6 +256,38 @@ async function resendPartnerLink(req, res) {
   return res.status(200).json({ ok: true, id: r.id, url: plan.url });
 }
 
+async function cancelSubscription(req, res) {
+  const corps = req.body || {};
+  const subId = String(corps.subscriptionId || '').trim();
+  if (!/^sub_[A-Za-z0-9]+$/.test(subId)) return res.status(400).json({ error: 'subscriptionId invalide' });
+  try {
+    const r = await fetch(STRIPE + '/subscriptions/' + subId, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + process.env.STRIPE_SECRET_KEY },
+    });
+    const txt = await r.text();
+    if (!r.ok) return res.status(502).json({ error: 'Stripe ' + r.status + ' : ' + txt.slice(0, 300) });
+    const data = JSON.parse(txt);
+    return res.status(200).json({ ok: true, id: data.id, status: data.status });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+}
+
+async function listWebhookEvents(req, res) {
+  try {
+    const data = await stripeGet('/webhook_endpoints?limit=20');
+    return res.status(200).json({
+      ok: true,
+      endpoints: (data.data || []).map((w) => ({
+        id: w.id, url: w.url, status: w.status, enabled_events: w.enabled_events,
+      })),
+    });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -272,6 +304,8 @@ module.exports = async function handler(req, res) {
     const action = String((req.body && req.body.action) || '').trim();
     if (action === 'resend-partner-link') return resendPartnerLink(req, res);
     if (action === 'change-member-email') return changeMemberEmail(req, res);
+    if (action === 'cancel-subscription') return cancelSubscription(req, res);
+    if (action === 'list-webhook-events') return listWebhookEvents(req, res);
     return res.status(400).json({ error: 'Action inconnue' });
   }
 
@@ -310,6 +344,7 @@ module.exports = async function handler(req, res) {
       subscriptions: subs.data.map((s) => ({
         id: s.id,
         status: s.status,
+        customer: (s.customer && typeof s.customer === 'object' ? s.customer.id : s.customer) || null,
         email: (s.customer && typeof s.customer === 'object' && s.customer.email) || null,
         current_period_end: s.current_period_end,
         cancel_at_period_end: s.cancel_at_period_end,
