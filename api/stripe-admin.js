@@ -274,6 +274,20 @@ async function cancelSubscription(req, res) {
   }
 }
 
+async function listWebhookEvents(req, res) {
+  try {
+    const data = await stripeGet('/webhook_endpoints?limit=20');
+    return res.status(200).json({
+      ok: true,
+      endpoints: (data.data || []).map((w) => ({
+        id: w.id, url: w.url, status: w.status, enabled_events: w.enabled_events,
+      })),
+    });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -291,6 +305,7 @@ module.exports = async function handler(req, res) {
     if (action === 'resend-partner-link') return resendPartnerLink(req, res);
     if (action === 'change-member-email') return changeMemberEmail(req, res);
     if (action === 'cancel-subscription') return cancelSubscription(req, res);
+    if (action === 'list-webhook-events') return listWebhookEvents(req, res);
     return res.status(400).json({ error: 'Action inconnue' });
   }
 
