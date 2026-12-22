@@ -153,6 +153,33 @@ async function message(req, res) {
     if (!contenu.trim()) return res.status(400).json({ error: 'Message vide' });
     if (!expediteurEmail) return res.status(400).json({ error: 'Expéditeur manquant' });
 
+    /* Suspension automatique (demande du 22/12) : un membre inscrit (compte
+       trouvé dans public.users) qui envoie plus de 5 messages en moins de
+       10 minutes est suspendu — l'interlocuteur ne reçoit alors plus aucun
+       de ses messages tant que l'admin ne le repasse pas en 'active'.
+       Réutilise check_rate_limit (même mécanisme atomique que le throttle
+       IP ci-dessus, clé distincte par email) : la 6e requête dans la
+       fenêtre de 10 min renvoie `false`. Un expéditeur sans compte connu
+       (simple visiteur contactant un vendeur) n'a pas de compte à suspendre
+       et reste couvert par le seul throttle IP déjà en place. */
+    let remetteur = null;
+    try {
+      const lignes = await sb(`users?email=eq.${encodeURIComponent(expediteurEmail)}&select=id,status&limit=1`);
+      remetteur = lignes && lignes[0];
+    } catch { /* fail-open : compte inconnu, pas de blocage possible ici */ }
+
+    if (remetteur && (remetteur.status === 'banned' || remetteur.status === 'suspended')) {
+      return res.status(403).json({ error: 'Ce compte ne peut plus envoyer de messages.' });
+    }
+
+    if (remetteur) {
+      const cleDebit = `notify-message-user:${String(expediteurEmail).toLowerCase()}`;
+      if (!(await debitAutorise(cleDebit, 5, 600))) {
+        await suspendrePourSpam(remetteur, expediteurEmail);
+        return res.status(403).json({ error: 'Compte suspendu automatiquement : plus de 5 messages envoyés en moins de 10 minutes. Contactez le support si besoin.' });
+      }
+    }
+
     let l = null;
     if (listingId) {
       const rows = await sb(`listings?id=eq.${encodeURIComponent(listingId)}&select=*&limit=1`);
@@ -239,6 +266,48 @@ async function message(req, res) {
     return res.status(200).json({ ok: true, messageId: r.id, threadId, sellerEmail: destinataire });
   } catch (e) {
     return res.status(500).json({ error: e.message });
+  }
+}
+
+/* Suspend le compte (status='suspended'), journalise dans admin_logs et
+   alerte l'admin par email — appelée uniquement quand le rate-limit
+   notify-message-user a été dépassé (>5 messages/10 min, voir message()
+   ci-dessus). Chaque étape isolée : un échec de log ou d'email ne doit
+   jamais empêcher la suspension elle-même d'avoir déjà eu lieu. */
+async function suspendrePourSpam(remetteur, email) {
+  try {
+    await sbPatch(`users?id=eq.${remetteur.id}`, { status: 'suspended' });
+  } catch (e) {
+    console.error('suspendrePourSpam (PATCH users):', e.message);
+    return;
+  }
+  try {
+    await sbEcrire('admin_logs', {
+      admin_email: 'system',
+      action: 'user.auto_suspend',
+      target_type: 'user',
+      target_id: String(remetteur.id),
+      details: { reason: 'rate_limit_messages', limite: 5, fenetre_secondes: 600 },
+    });
+  } catch (e) {
+    console.error('suspendrePourSpam (admin_logs):', e.message);
+  }
+  try {
+    const html = gabarit({
+      titre: 'Compte suspendu automatiquement (spam messagerie)',
+      intro: `Le compte <strong>${esc(email)}</strong> a été suspendu automatiquement après l'envoi de plus de 5 messages en moins de 10 minutes.`,
+      blocs: [['Email', esc(email)]],
+      cta: `${SITE}/admin-a2s00760.html`,
+      ctaLabel: 'Ouvrir le panneau admin',
+    });
+    await envoyer({
+      to: ADMIN_EMAIL,
+      toName: 'Administration Aircraft2Sell',
+      sujet: `Compte suspendu automatiquement — ${email}`,
+      html,
+    });
+  } catch (e) {
+    console.error('suspendrePourSpam (email admin):', e.message);
   }
 }
 

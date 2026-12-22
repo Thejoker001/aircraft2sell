@@ -406,8 +406,13 @@ async function handleLogin(e){
           localStorage.removeItem('a2s_logged_in');
           throw new Error('Ce compte a été banni. Contactez le support : contact@aircraft2sell.eu');
         }
+        if(banRows&&banRows[0]&&banRows[0].status==='suspended'){
+          sessionStorage.removeItem('a2s_auth_token');
+          localStorage.removeItem('a2s_logged_in');
+          throw new Error('Ce compte est suspendu (activité suspecte détectée). Contactez le support : contact@aircraft2sell.eu');
+        }
       }
-    }catch(banErr){ if(banErr.message&&banErr.message.indexOf('banni')!==-1) throw banErr; }
+    }catch(banErr){ if(banErr.message&&(banErr.message.indexOf('banni')!==-1||banErr.message.indexOf('suspendu')!==-1)) throw banErr; }
     /* Applique le nom choisi à l'inscription si la confirmation email a
        empêché sa sauvegarde immédiate (cf. handleRegister). Le pseudo est
        désormais toujours choisi après coup via set-pseudo.html (pseudo-gate.js),
