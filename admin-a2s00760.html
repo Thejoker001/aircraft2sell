@@ -2530,8 +2530,15 @@ async function saveUserM(){var id=sel('mu-id').value;var _r=parseInt(sel('mu-rat
   logAdmin('user.update','user',id,{plan:body.plan,status:body.status,certified:body.certified,rating:_r,is_free:isFree,founder:isFounder});
   if((sel('mu-status').value)==='banned') logAdmin('user.ban','user',id,{});
   closeM('mUser');await refreshAll();showToast(isFree?'Abonnement offert, exclu du MRR':'Membre mis à jour');}catch(e){showToast('Erreur : '+e.message);}}
-async function delUser(id){if(!confirm('Supprimer ce membre ?'))return;try{await sb('DELETE','users','id=eq.'+id);logAdmin('user.delete','user',String(id),{});await refreshAll();showToast('Membre supprimé');}catch(e){showToast('Erreur : '+e.message);}}
-async function delUserM(){var id=sel('mu-id').value;if(!confirm('Supprimer ?'))return;try{await sb('DELETE','users','id=eq.'+id);logAdmin('user.delete','user',String(id),{});closeM('mUser');await refreshAll();showToast('Membre supprimé');}catch(e){showToast('Erreur : '+e.message);}}
+/* Avant toute suppression définitive de compte, les messages déjà ENVOYÉS
+   par ce membre vers d'autres membres sont rédigés (même mécanisme que le
+   bannissement, cf. redact_banned_user_messages p_reason='deleted') : le
+   destinataire voit une explication claire au lieu d'un message dont
+   l'expéditeur a disparu sans réponse. Isolé en try/catch, une erreur RPC
+   ne doit jamais bloquer la suppression du compte. */
+async function _redactOnDelete(email){if(!email)return;try{await sb('POST','rpc/redact_banned_user_messages',null,{p_email:email,p_reason:'deleted'},true);}catch(e){console.warn('Rédaction messages supprimé:',e.message);}}
+async function delUser(id){var u=_allUsers.find(function(u){return String(u.id)===String(id);});if(!confirm('Supprimer ce membre ?'))return;try{await _redactOnDelete(u&&u.email);await sb('DELETE','users','id=eq.'+id);logAdmin('user.delete','user',String(id),{});await refreshAll();showToast('Membre supprimé');}catch(e){showToast('Erreur : '+e.message);}}
+async function delUserM(){var id=sel('mu-id').value;var u=_allUsers.find(function(u){return String(u.id)===String(id);});var uEmail=(u&&u.email)||sel('mu-email').value;if(!confirm('Supprimer ?'))return;try{await _redactOnDelete(uEmail);await sb('DELETE','users','id=eq.'+id);logAdmin('user.delete','user',String(id),{});closeM('mUser');await refreshAll();showToast('Membre supprimé');}catch(e){showToast('Erreur : '+e.message);}}
 
 /* ── TEST ── */
 var _ti=0,_td=[{make:'Cessna',model:'172 Skyhawk',year:'2019',price:'85000',airport:'LFPG'},{make:'Piper',model:'Seneca V',year:'2017',price:'310000',airport:'LFPO'},{make:'Robinson',model:'R66 Turbine',year:'2021',price:'680000',airport:'LFMN'}];
