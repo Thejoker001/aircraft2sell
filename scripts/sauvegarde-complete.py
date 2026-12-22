@@ -42,7 +42,7 @@ TABLES = [
 
 BACKUP_REPO_DIR = pathlib.Path.home() / "aircraft2sell-backups"
 BACKUP_REPO_URL = "https://github.com/Thejoker001/aircraft2sell-backups.git"
-CODE_REPO_DIR = pathlib.Path.home() / "aircraft2sell"
+CODE_REPO_DIR = pathlib.Path.home() / "workspace" / "aircraft2sell"
 CODE_MIRROR_URL = "https://github.com/Thejoker001/aircraft2sell-code-mirror.git"
 RETENTION_JOURS = 30
 
