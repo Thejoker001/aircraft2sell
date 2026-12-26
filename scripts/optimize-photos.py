@@ -91,18 +91,24 @@ def process(name):
         orig = r.content; rec["orig_kb"] = len(orig) // 1024
         ctype = r.headers.get("content-type", "")
         if rec["orig_kb"] < args.min_kb: rec["skip"] = "déjà léger"; return rec
-        im = Image.open(io.BytesIO(orig)); fmt = im.format  # JPEG / PNG / WEBP
+        im = Image.open(io.BytesIO(orig)); fmt = im.format  # JPEG / PNG / WEBP / MPO (iPhone 3D-style JPEG container)
         rec["orig_px"] = list(im.size); rec["fmt"] = fmt
-        if fmt not in ("JPEG", "PNG", "WEBP"): rec["skip"] = f"format {fmt}"; return rec
-        out, size = encode(im, fmt)
+        if fmt not in ("JPEG", "PNG", "WEBP", "MPO"): rec["skip"] = f"format {fmt}"; return rec
+        # MPO = multi-picture JPEG container; PIL loads frame 0 (the primary 2D view) by
+        # default, which is what every browser/img-tag already renders. Re-save it as a
+        # normal single-frame JPEG — safe, and the only way to actually shrink these files.
+        enc_fmt = "JPEG" if fmt == "MPO" else fmt
+        out, size = encode(im, enc_fmt)
         rec["new_kb"] = len(out) // 1024; rec["new_px"] = list(size)
         if len(out) >= len(orig) * 0.92: rec["skip"] = "gain < 8 %"; return rec
         if args.dry_run: rec["dry"] = True; return rec
-        # 1) backup original (upsert idempotent)
-        b = requests.post(f"{U}/storage/v1/object/{BUCKET}/listings-originals/{name.split('/',1)[-1]}", headers={**H, "Content-Type": ctype or f"image/{fmt.lower()}", "x-upsert": "true"}, data=orig, timeout=180)
-        if b.status_code not in (200, 201): rec["error"] = f"backup http {b.status_code} {b.text[:80]}"; return rec
+        # 1) backup original — only if not already saved (never overwrite a saved backup)
+        chk = requests.head(f"{U}/storage/v1/object/{BUCKET}/listings-originals/{name.split('/',1)[-1]}", headers=H, timeout=30)
+        if chk.status_code != 200:
+            b = requests.post(f"{U}/storage/v1/object/{BUCKET}/listings-originals/{name.split('/',1)[-1]}", headers={**H, "Content-Type": ctype or f"image/{fmt.lower()}", "x-upsert": "false"}, data=orig, timeout=180)
+            if b.status_code not in (200, 201): rec["error"] = f"backup http {b.status_code} {b.text[:80]}"; return rec
         # 2) overwrite with optimized bytes (same name, same mimetype)
-        mime = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}[fmt]
+        mime = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "MPO": "image/jpeg"}[fmt]
         w = requests.post(f"{U}/storage/v1/object/{BUCKET}/{name}", headers={**H, "Content-Type": mime, "x-upsert": "true", "Cache-Control": "max-age=31536000"}, data=out, timeout=180)
         if w.status_code not in (200, 201): rec["error"] = f"upload http {w.status_code} {w.text[:80]}"; return rec
         rec["ok"] = True
