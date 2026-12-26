@@ -85,9 +85,10 @@
     }
     host.innerHTML = '<div style="' + WRAP + '">' + headerHtml(lang) + '<div style="' + EMPTY + '">' + loading + '</div></div>';
 
-    fetch(SB + '/rest/v1/listings?status=eq.live&seller_email=eq.' + encodeURIComponent(email) +
-      '&select=id,make,model,year,price,currency,category,photos&limit=10', {
-      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
+    fetch(SB + '/rest/v1/rpc/get_listings_by_seller_email', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_email: email }),
     })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(function (rows) {
