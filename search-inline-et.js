@@ -264,7 +264,7 @@ function renderCard(l,i){
   var cat=CAT_LABELS[l.category]||esc(l.category||'');
   var loc=l.airport?airportLabel(l.airport):countryLabel(l.country);
   var img=l.photos&&l.photos[0]
-    ?'<img src="'+esc(l.photos[0])+'?width=480&format=webp" alt="'+title+'" loading="'+(i<4?'eager':'lazy')+'"'+(i===0?' fetchpriority="high"':'')+'>'
+    ?'<img src="'+esc(l.photos[0].replace('/storage/v1/object/public/','/storage/v1/render/image/public/'))+'?width=480&format=webp" alt="'+title+'" loading="'+(i<4?'eager':'lazy')+'"'+(i===0?' fetchpriority="high"':'')+'>'
     :'<span class="lc-placeholder">'+A2SIcon(CAT_ICON[l.category]||'plane')+'</span>';
   var fav=isFav(l.id);
   var badges='';

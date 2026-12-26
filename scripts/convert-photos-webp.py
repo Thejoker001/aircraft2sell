@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """Conversion WebP réelle des photos d'annonces live (bucket Supabase `photos`).
 
-Contexte (audit Lighthouse mobile 09/11/2026) : listing.html charge des photos
-JPEG non converties (confirmé : 797/797 photos live en .jpg/.jpeg). Le paramètre
-?format=webp utilisé par optimizeImg() côté client est SANS EFFET — l'endpoint
-/storage/v1/render/image/ de Supabase (seul moyen de conversion à la volée) est
-HTTP 403 sur le plan gratuit du projet (vérifié le 09/11). Seule option sans
-upgrade payant : convertir réellement les fichiers et changer les URLs en base.
+Contexte (audit Lighthouse mobile 09/11/2026) : listing.html chargeait des photos
+JPEG non converties (confirmé : 797/797 photos live en .jpg/.jpeg) car le code
+appelait `/storage/v1/object/public/...?format=webp` — cet endpoint IGNORE
+silencieusement les paramètres de transformation (confirmé 09/11, à l'époque
+interprété à tort comme un blocage 403 du plan gratuit). Le 26/12/26, un nouveau
+test curl a confirmé que `/storage/v1/render/image/public/...?width=&format=webp
+&quality=` FONCTIONNE bien (200, image/webp, header x-smart-cdn:true, poids
+réduit ~77-90%) — tout le code front a été basculé sur cette route (voir
+listing-page.html/seller.html/search-inline*.js/widget-embed.js/
+admin-a2s00760.html/api/listings.js). Ce script de conversion réelle des
+fichiers reste utile en complément (réduit le poids ORIGINAL transféré par le
+render endpoint lui-même), mais n'est plus la seule option pour avoir du WebP
+servi aux visiteurs.
 
 Approche SANS RISQUE :
   1. Téléchargement de l'original JPEG (jamais modifié ni supprimé).

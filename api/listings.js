@@ -234,9 +234,11 @@ async function modeSeo(req, res, url, cle) {
     // Préchargement de la photo principale (élément LCP) dès le HTML : sans ça le
     // navigateur ne la découvre qu'après le fetch Supabase + render() côté client.
     // L'URL doit être EXACTEMENT celle que render() demandera (optimizeImg(p,1200)
-    // ajoute ?width=1200&quality=80&format=webp — paramètres sans effet sur
-    // /object/public/, mais ils font partie de la clé de cache du navigateur).
-    const photosOpt = photos.map((p) => p + (p.includes('?') ? '&' : '?') + 'width=1200&quality=80&format=webp');
+    // ajoute ?width=1200&quality=80&format=webp). Route RÉELLEMENT transformante :
+    // /storage/v1/render/image/public/ (pas /object/public/, qui ignore ces
+    // paramètres en silence — confirmé par curl le 26/12/26, x-smart-cdn:true).
+    const toRenderUrl = (p) => p.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/');
+    const photosOpt = photos.map((p) => { const r = toRenderUrl(p); return r + (r.includes('?') ? '&' : '?') + 'width=1200&quality=80&format=webp'; });
     const lcpUrl = photosOpt[0];
     html = html.replace('</head>', `<link rel="preload" as="image" href="${esc(lcpUrl)}" fetchpriority="high">\n</head>`);
     // Audit Lighthouse mobile 09/11/2026 : le <link preload> ci-dessus met bien
@@ -247,7 +249,7 @@ async function modeSeo(req, res, url, cle) {
     // brut, identique au markup que render() injectera ensuite par-dessus
     // (même ids/classes -> aucun flash, le client écrase avec le même contenu
     // une fois les données chargées, comme déjà fait pour specs/desc/price).
-    const photosThumb = photos.map((p) => p + (p.includes('?') ? '&' : '?') + 'width=300&quality=80&format=webp');
+    const photosThumb = photos.map((p) => { const r = toRenderUrl(p); return r + (r.includes('?') ? '&' : '?') + 'width=300&quality=80&format=webp'; });
     const mainImg = `<img src="${esc(photosOpt[0])}" alt="${esc(title)}" loading="eager" fetchpriority="high">`
       + (photos.length > 1 ? `<span class="gallery-count">${photos.length} photos</span>` : '');
     const thumbsHtml = photosThumb.slice(0, 5).map((p, i) => {

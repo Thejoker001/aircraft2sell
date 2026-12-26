@@ -36,7 +36,8 @@
 
   function imgUrl(u) {
     if (!u) return '';
-    return u + (u.indexOf('?') > -1 ? '&' : '?') + 'width=160&quality=75';
+    var ru = u.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/');
+    return ru + (ru.indexOf('?') > -1 ? '&' : '?') + 'width=160&quality=75';
   }
 
   function fmtPrice(p, c, lang) {
